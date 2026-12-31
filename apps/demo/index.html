@@ -6,9 +6,15 @@
     <meta name="robots" content="noindex" />
     <title>Dársena demo</title>
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <style>
+      .boot { position: fixed; inset: 0; background: #090c1b; color: #99a0c6; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; }
+      .boot img { animation: bob 1.6s ease-in-out infinite; }
+      @keyframes bob { 50% { transform: translateY(-6px); } }
+      @media (prefers-reduced-motion: reduce) { .boot img { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status"><img src="logo.svg" alt="" width="72" height="72" />Atracando la demo…</div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
