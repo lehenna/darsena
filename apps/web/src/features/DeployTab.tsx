@@ -56,13 +56,13 @@ export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
         <Panel>
           <div className="ui-bar">
             <div>
-              <strong>{data.liveRelease ? `En marcha: ${data.liveRelease}` : 'Sin versión en marcha'}</strong>
+              <div className="ui-titled">
+                <strong>{data.liveRelease ? `En marcha: ${data.liveRelease}` : 'Sin versión en marcha'}</strong>
+                <Badge tone={STATUS[latest.status][1]}>{STATUS[latest.status][0]}</Badge>
+              </div>
               <Muted>Último: {latest.releaseTag} · {latest.createdBy} · {new Date(latest.createdAt).toLocaleString()}</Muted>
             </div>
-            <Row>
-              <Badge tone={STATUS[latest.status][1]}>{STATUS[latest.status][0]}</Badge>
-              {deployButton}
-            </Row>
+            {deployButton}
           </div>
           {latest.message && <Notice tone="danger">{latest.message}</Notice>}
           {data.components.some((c) => c.pending) && <Notice tone="warning">Hay cambios sin aplicar. Vuelve a desplegar para aplicarlos.</Notice>}

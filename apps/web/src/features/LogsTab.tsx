@@ -19,8 +19,8 @@ export function LogsTab({ appId, component, environment }: { appId: string; comp
   return (
     <>
       <Topic id="logs" />
+      <div><Chip tone={live ? 'ok' : 'off'}>{live ? 'En vivo' : 'En pausa'}</Chip></div>
       <Row>
-        <Chip tone={live ? 'ok' : 'off'}>{live ? 'En vivo' : 'En pausa'}</Chip>
         <Toggle pressed={!live} onClick={() => setLive(!live)}>Pausar</Toggle>
         {LEVELS.map(([level, label]) => (
           <Toggle key={level} pressed={!hidden.includes(level)}

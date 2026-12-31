@@ -3,11 +3,11 @@
  * este archivo conservando las propiedades; la aplicación no cambia.
  */
 import {
-  Alert, AppShell, Badge as SlBadge, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
+  Alert, AppShell, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
   Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
 } from '@sillarui/react';
 import { apply, openDialog, read } from '@sillarui/core';
-import { Icon, Logo, type IconName } from './icons.tsx';
+import { Harbor, Icon, Logo, type IconName } from './icons.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 /** Oscuro salvo que la persona haya elegido claro; la elección queda en una cookie. */
@@ -63,19 +63,26 @@ export function Form({ onSubmit, children }: { onSubmit: (values: Record<string,
 
 export const Stack = ({ children }: { children: ReactNode }) => <SlStack gap="md">{children}</SlStack>;
 export const Row = ({ children }: { children: ReactNode }) => <div className="ui-row">{children}</div>;
-export const Panel = ({ title, children }: { title?: string; children: ReactNode }) => (
-  <Card><Stack>{title && <Heading level={2}>{title}</Heading>}{children}</Stack></Card>
+/** El estado va en la cabecera del panel, lejos de los botones. */
+export const Panel = ({ title, status, children }: { title?: string; status?: ReactNode; children: ReactNode }) => (
+  <Card>
+    <Stack>
+      {title && <div className="ui-panel-head"><Heading level={2}>{title}</Heading>{status}</div>}
+      {children}
+    </Stack>
+  </Card>
 );
 export const Title = ({ children }: { children: ReactNode }) => <Heading level={1}>{children}</Heading>;
 export const Muted = ({ children }: { children: ReactNode }) => <Text tone="muted"><span className="ui-wrap">{children}</span></Text>;
 export const Notice = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <Alert tone={tone}>{children}</Alert>;
-export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <SlBadge tone={tone}>{children}</SlBadge>;
+const BADGE: Record<Tone, ChipTone> = { neutral: 'off', accent: 'busy', success: 'ok', warning: 'warn', danger: 'bad' };
+export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <Chip tone={BADGE[tone]}>{children}</Chip>;
 export const Loading = () => <Spinner label="Cargando" />;
 /** Divulgación progresiva: lo avanzado queda plegado. */
 export const More = ({ summary, children }: { summary: string; children: ReactNode }) => <Collapsible summary={summary}>{children}</Collapsible>;
 
 export const Narrow = ({ children }: { children: ReactNode }) => (
-  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><ThemeSwitch /></div>{children}</Stack></main>
+  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><ThemeSwitch /></div>{children}<Harbor /></Stack></main>
 );
 
 export function Shell({ brand, account, nav, children }: {
@@ -187,7 +194,7 @@ export const CardButton = ({ title, detail, onClick }: { title: string; detail?:
   <button type="button" className="ui-card" onClick={onClick}><strong>{title}</strong>{detail && <span>{detail}</span>}</button>
 );
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <div className="ui-empty"><strong>{title}</strong>{children}</div>
+  <div className="ui-empty"><Harbor /><strong>{title}</strong>{children}</div>
 );
 export const Log = ({ text }: { text: string }) => <pre className="ui-log" tabIndex={0}>{text || 'Sin salida todavía.'}</pre>;
 
