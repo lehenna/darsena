@@ -6,6 +6,7 @@ import {
   Activity, ArrowLeft, Boxes, BookOpen, Globe, HardDrive, Home, KeyRound, Layers, LayoutGrid, Plus, ScrollText,
   Server, Settings, Trash2, Unlink, Users, type LucideIcon,
 } from 'lucide-react';
+import harbor from './harbor.svg?raw';
 
 const ICONS = {
   home: Home, projects: LayoutGrid, nodes: Server, resources: HardDrive, domains: Globe, environments: Layers,
@@ -30,14 +31,5 @@ export function IconButton({ icon, label, intent, onClick }: { icon: IconName; l
 /** Una dársena: el muelle que abraza el agua y los contenedores que guarda. */
 export const Logo = () => <img className="ui-logo" src="logo.svg" alt="" width={28} height={28} />;
 
-/** Ilustración de la casa: un barco atracado. Solo decora los momentos sin contenido. */
-export const Harbor = () => (
-  <svg className="ui-harbor" viewBox="0 0 240 96" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M58 58h112l-14 18H72z" />
-    <path d="M78 58V42h22v16M100 58V42h22v16M89 42V28h22v14" />
-    <path d="M150 58V36h10" />
-    <path d="M206 76V46m-7 0h14M28 76V60m-6 0h12" opacity=".55" />
-    <path className="wake" d="M10 82q10-7 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" />
-    <path className="wake" d="M50 91q10-6 20 0t20 0t20 0t20 0t20 0t20 0t20 0" opacity=".45" />
-  </svg>
-);
+/** Ilustración de la casa: un barco atracado. Solo decora los momentos sin contenido. El dibujo es el mismo que usa la web. */
+export const Harbor = () => <span dangerouslySetInnerHTML={{ __html: harbor }} />;

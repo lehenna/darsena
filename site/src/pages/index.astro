@@ -3,6 +3,7 @@ import { BrowserFrame, CodeBox, FeatureCard, Footer, Grid, Kicker, Navbar, Secti
 import { Image } from 'astro:assets';
 import connections from '../assets/connections.png';
 import logs from '../assets/logs.png';
+import harbor from '../../../packages/ui/src/harbor.svg?raw';
 import map from '../assets/map.png';
 import { docs, features, install, repo, steps } from '../content';
 import Layout from '../layouts/Layout.astro';
@@ -23,7 +24,7 @@ const shots = [
 
 <Layout title="Dársena: deploy your apps on your own servers" description="Self-hosted deployment panel for Docker Swarm: GitHub releases, databases ready to use and private access over Tailscale.">
   <Navbar items={nav}>
-    <a slot="brand" href={base} class="brand"><img src={`${base}favicon.svg`} alt="" width="32" height="32" /> Dársena</a>
+    <a slot="brand" href={base} class="brand"><img src={`${base}logo.svg`} alt="" width="32" height="32" /> Dársena</a>
     <ThemeToggle slot="actions" />
   </Navbar>
 
@@ -37,7 +38,7 @@ const shots = [
         <a class="cta" href="#install">Install it</a>
       </div>
       <p class="note">The demo runs entirely in your browser: nothing is deployed or sent anywhere. The panel speaks Spanish.</p>
-      <span class="d-waterline hero-wave" aria-hidden="true"></span>
+      <Fragment set:html={harbor} />
     </header>
 
     <div class="wrap">

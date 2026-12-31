@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Dársena">
-  <rect width="64" height="64" rx="15" fill="#1b1640"/>
-  <!-- El muelle forma una D y deja abierta la bocana. -->
-  <path d="M17 24V12h15c13.8 0 23 8.6 23 20s-9.2 20-23 20H17V40" fill="none" stroke="#b9a2ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- El barco que entra a atracar. -->
-  <path d="M7 26.5h24.5L43 32l-11.5 5.5H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" fill="#fff"/>
-  <path d="M12 30h6v4h-6zm9 0h6v4h-6z" fill="#1b1640"/>
+  <rect width="64" height="64" rx="15" fill="#111630"/>
+  <!-- El barco de la casa, con su carga, sobre la línea de flotación. -->
+  <g fill="#b9a2ff">
+    <rect x="25.5" y="11" width="13" height="11" rx="2"/>
+    <rect x="18" y="24.5" width="13" height="11" rx="2"/>
+    <rect x="33" y="24.5" width="13" height="11" rx="2"/>
+    <path d="M9 38.5h46L47 49H17z" stroke="#b9a2ff" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <path d="M8 56q6-5 12 0t12 0t12 0t12 0" fill="none" stroke="#4fd6c2" stroke-width="4" stroke-linecap="round"/>
 </svg>

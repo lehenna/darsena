@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ui-harbor" viewBox="0 0 240 96" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M58 58h112l-14 18H72z"/>
+  <path d="M78 58V42h22v16M100 58V42h22v16M89 42V28h22v14"/>
+  <path d="M150 58V36h10"/>
+  <path d="M206 76V46m-7 0h14M28 76V60m-6 0h12" opacity=".55"/>
+  <path class="wake" d="M10 82q10-7 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0"/>
+  <path class="wake" d="M50 91q10-6 20 0t20 0t20 0t20 0t20 0t20 0t20 0" opacity=".45"/>
+</svg>
