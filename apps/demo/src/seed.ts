@@ -19,7 +19,7 @@ export async function seed(server: Server, deps: Deps, signIn: (claim: string) =
   session = signIn(token);
   await send('POST', '/members', { login: 'grumete', role: 'viewer' });
 
-  const project = await send<{ id: string }>('POST', '/projects', { slug: 'muelle', name: 'Muelle' });
+  const project = await send<{ id: string }>('POST', '/projects', { slug: 'comercio', name: 'Comercio' });
   const environment = 'quality';
   const service = (input: object) => send<{ id: string }>('POST', `/projects/${project.id}/services`, { environment, node: 'uno', ...input });
   const database = await service({ kind: 'postgres', slug: 'datos', version: '17-alpine' });
