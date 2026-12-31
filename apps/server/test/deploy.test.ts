@@ -11,7 +11,7 @@ import {
   collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, deploymentLog, serviceLogs, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
   tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
 } from '@deploy/core';
-import { fakeInfra } from './fakes.ts';
+import { fakeInfra } from '@deploy/adapter-memory';
 import { certificateFiles } from '../src/certificates.ts';
 import { pack, unpack } from '../src/backup.ts';
 

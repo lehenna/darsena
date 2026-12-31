@@ -1,7 +1,7 @@
 import { DomainError, type BlobgateGateway, type Resources } from '@deploy/core';
 import { DEPLOYMENT_LABEL, type Builder, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
 
-/** Docker y registro en memoria; las pruebas mueven su estado. */
+/** Docker, registro y Blobgate en memoria, para las pruebas y la demo. Quien los usa puede mover su estado. */
 export function fakeInfra() {
   const services = new Map<string, ServiceSpec>();
   const state = { healthy: true, failures: 0, restarts: [] as string[], images: [] as LocalImage[], removed: [] as string[], volumes: {} as Record<string, { exists: boolean; users: string[] }> };
