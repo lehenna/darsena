@@ -1,0 +1,119 @@
+import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import type { Role, Store, User } from '@deploy/core';
+import { catalogStore, type Box } from './catalog.ts';
+import { migrations } from './migrations.ts';
+
+type Row = Record<string, SQLOutputValue>;
+
+const toUser = (row: Row): User => ({
+  id: String(row.id),
+  githubId: Number(row.github_id),
+  login: String(row.login),
+  name: row.name === null ? undefined : String(row.name),
+  avatarUrl: row.avatar_url === null ? undefined : String(row.avatar_url),
+  role: String(row.role) as Role,
+  active: row.active === 1,
+  createdAt: String(row.created_at),
+});
+
+export function sqliteStore(path: string, box: Box): Store & { close(): void; snapshot(to: string): void } {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+
+  const transaction = <T>(work: () => T): T => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = work();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
+
+  const version = Number(db.prepare('PRAGMA user_version').get()!.user_version);
+  for (let next = version; next < migrations.length; next++) {
+    transaction(() => db.exec(`${migrations[next]} PRAGMA user_version = ${next + 1};`));
+  }
+
+  const one = (sql: string, ...args: (string | number)[]) => db.prepare(sql).get(...args);
+  const run = (sql: string, ...args: (string | number | null | Uint8Array)[]) => void db.prepare(sql).run(...args);
+  const user = (sql: string, ...args: (string | number)[]) => {
+    const row = one(sql, ...args);
+    return row && toUser(row);
+  };
+  const context = (column: string) => `github_app:${column}:1`;
+  const seal = (column: string, value: string | undefined) => (value ? box.seal(value, context(column)) : null);
+  const open = (row: Row, column: string) => (row[column] ? box.open(row[column] as Uint8Array, context(column)) : undefined);
+
+  return {
+    ...catalogStore(db, box),
+    transaction,
+    close: () => db.close(),
+    // Copia consistente aunque haya escrituras en curso.
+    snapshot: (to) => run('VACUUM INTO ?', to),
+    auditLog: (limit) => db.prepare('SELECT a.*, u.login FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ?').all(limit)
+      .map((r) => ({ at: String(r.at), login: r.login === null ? undefined : String(r.login), action: String(r.action), target: String(r.target) })),
+    panelBackup() {
+      const row = one("SELECT value_enc FROM settings WHERE key = 'panel_backup'");
+      return row && JSON.parse(box.open(row.value_enc as Uint8Array, 'settings:panel_backup'));
+    },
+    savePanelBackup: (backup) => run(
+      "INSERT INTO settings VALUES ('panel_backup', ?) ON CONFLICT (key) DO UPDATE SET value_enc = excluded.value_enc",
+      box.seal(JSON.stringify(backup), 'settings:panel_backup'),
+    ),
+    isInitialized: () => Boolean(one('SELECT 1 FROM instance')),
+    saveInstallation(app) {
+      run(
+        'INSERT INTO github_app VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)',
+        app.org, app.appId, app.clientId,
+        seal('client_secret_enc', app.clientSecret),
+        seal('private_key_enc', app.privateKey),
+        seal('webhook_secret_enc', app.webhookSecret),
+        app.registryUser ?? null,
+        seal('registry_token_enc', app.registryToken),
+      );
+      run('INSERT INTO instance VALUES (1, ?)', new Date().toISOString());
+    },
+    githubApp() {
+      const row = one('SELECT * FROM github_app');
+      return row && {
+        org: String(row.org),
+        appId: Number(row.app_id),
+        clientId: String(row.client_id),
+        clientSecret: open(row, 'client_secret_enc')!,
+        privateKey: open(row, 'private_key_enc')!,
+        webhookSecret: open(row, 'webhook_secret_enc'),
+        registryUser: row.registry_user ? String(row.registry_user) : undefined,
+        registryToken: open(row, 'registry_token_enc'),
+      };
+    },
+    saveRegistry: (user, token) => run('UPDATE github_app SET registry_user = ?, registry_token_enc = ?', user, seal('registry_token_enc', token)),
+    reset: () => transaction(() => db.exec('DELETE FROM sessions; DELETE FROM users; DELETE FROM github_app; DELETE FROM instance; DELETE FROM bootstrap_token;')),
+
+    bootstrapHash: () => one('SELECT token_hash FROM bootstrap_token')?.token_hash as string | undefined,
+    setBootstrapHash(hash) {
+      run('DELETE FROM bootstrap_token');
+      if (hash) run('INSERT INTO bootstrap_token VALUES (1, ?)', hash);
+    },
+
+    countUsers: () => Number(one('SELECT count(*) AS n FROM users')!.n),
+    users: () => db.prepare('SELECT * FROM users ORDER BY created_at, login').all().map(toUser),
+    userById: (id) => user('SELECT * FROM users WHERE id = ?', id),
+    userByGithubId: (githubId) => user('SELECT * FROM users WHERE github_id = ?', githubId),
+    insertUser: (u, addedBy) => run(
+      'INSERT INTO users (id, github_id, login, role, active, added_by, created_at, name, avatar_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      u.id, u.githubId, u.login, u.role, Number(u.active), addedBy ?? null, u.createdAt, u.name ?? null, u.avatarUrl ?? null,
+    ),
+    updateUser: (u) => run('UPDATE users SET login = ?, name = ?, avatar_url = ?, role = ?, active = ? WHERE id = ?', u.login, u.name ?? null, u.avatarUrl ?? null, u.role, Number(u.active), u.id),
+    deleteUser: (id) => run('DELETE FROM users WHERE id = ?', id),
+
+    insertSession: (hash, userId, expiresAt) => run('INSERT INTO sessions VALUES (?, ?, ?)', hash, userId, expiresAt),
+    sessionUser: (hash, now) => user('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', hash, now),
+    deleteSession: (hash) => run('DELETE FROM sessions WHERE token_hash = ?', hash),
+    deleteUserSessions: (userId) => run('DELETE FROM sessions WHERE user_id = ?', userId),
+
+    audit: (at, userId, action, target) => run('INSERT INTO audit_log (at, user_id, action, target) VALUES (?, ?, ?, ?)', at, userId ?? null, action, target),
+  };
+}

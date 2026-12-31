@@ -1,0 +1,32 @@
+# Dársena
+
+A self-hosted panel to deploy your apps on Docker Swarm from GitHub releases, over Tailscale.
+
+- A map per environment: what runs, its state and who uses what.
+- Apps from a repository; PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Blobgate ready to use.
+- Each connected app gets its own database user, its own network and its connection variable.
+- Variables and secrets per environment, custom domains, scheduled jobs and backups, colored live logs.
+- GitHub sign-in with an allowlist and roles, audit log, several servers.
+
+The interface is in Spanish.
+
+## Install
+
+On a Linux server with [Docker](https://docs.docker.com/engine/install/) and [Tailscale](https://tailscale.com/kb/1017/install):
+
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/lehenna/darsena/main/install.sh)"
+```
+
+The installer asks a few questions and can be run again to update, change the settings or uninstall.
+See [docs/installation.md](docs/installation.md).
+
+## Documentation
+
+- [Installation](docs/installation.md)
+- [Operations](docs/operations.md): databases, backups, several servers and known limits
+- [Development](docs/development.md)
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,25 @@
+{
+  "name": "@deploy/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@deploy/adapter-crypto": "workspace:*",
+    "@deploy/adapter-db": "workspace:*",
+    "@deploy/adapter-github": "workspace:*",
+    "@deploy/contracts": "workspace:*",
+    "@deploy/core": "workspace:*",
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.7",
+    "zod": "^4.6.7",
+    "@deploy/adapter-docker": "workspace:*"
+  },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "reset-setup": "node src/cli.ts reset-setup"
+  }
+}

@@ -1,0 +1,17 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { secretBox, tokens } from '@deploy/adapter-crypto';
+import { sqliteStore } from '@deploy/adapter-db';
+import { dockerCliBuilder, dockerOrchestrator, dockerRunner } from '@deploy/adapter-docker';
+import { ghcrRegistry, githubGateway } from '@deploy/adapter-github';
+import type { Deps } from '@deploy/core';
+import { certificateFiles } from './certificates.ts';
+import { panelSnapshot } from './backup.ts';
+import type { Config } from './config.ts';
+
+export function compose(config: Config) {
+  mkdirSync(dirname(config.databasePath), { recursive: true });
+  const store = sqliteStore(config.databasePath, secretBox(config.masterKey));
+  const deps: Deps = { certificates: certificateFiles(config.certsDir, '/certs'), store, tokens, github: githubGateway(config.github), registry: ghcrRegistry(config.registryUrl), docker: dockerOrchestrator(config.docker), builder: dockerCliBuilder(config.dockerCli), runner: dockerRunner(config.docker, config.helperImage), panelSnapshot: (passphrase) => panelSnapshot(store, config.databasePath, config.masterKey, passphrase), now: () => new Date() };
+  return deps;
+}

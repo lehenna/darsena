@@ -1,0 +1,48 @@
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DomainError, type Builder } from '@deploy/core';
+
+export interface DockerCli { command: string; prefix: string[] }
+
+const TIMEOUT = 45 * 60_000;
+
+/**
+ * Cada build usa su propio BuildKit en contenedor y lo elimina al terminar: la imagen se
+ * publica directa en el registro y en el servidor no quedan ni imagen ni caché.
+ */
+export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [] }, limits = { memory: '2g', cpus: 1.5 }): Builder {
+  return {
+    async build({ image, tag, repo, ref, gitToken, dockerfile, context, args, auth, onLog }) {
+      const config = await mkdtemp(join(tmpdir(), 'build-'));
+      const env = { ...process.env, DOCKER_CONFIG: config, GIT_AUTH_TOKEN: gitToken, BUILDKIT_PROGRESS: 'plain' };
+      const run = (parameters: string[]) =>
+        new Promise<void>((resolve, reject) => {
+          const child = spawn(cli.command, [...cli.prefix, ...parameters], { env, stdio: ['ignore', 'pipe', 'pipe'], timeout: TIMEOUT });
+          for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', onLog);
+          child.on('error', () => reject(new DomainError('docker_error', 'No se pudo ejecutar Docker en el panel.')));
+          child.on('close', (code) => (code === 0 ? resolve() : reject(new DomainError('docker_error', `El build terminó con código ${code}.`))));
+        });
+      const name = `darsena-build-${randomUUID().slice(0, 8)}`;
+      try {
+        const credentials = Buffer.from(`${auth.username}:${auth.password}`).toString('base64');
+        await writeFile(join(config, 'config.json'), JSON.stringify({ auths: { 'ghcr.io': { auth: credentials } } }), { mode: 0o600 });
+        await run(['buildx', 'create', '--name', name, '--driver', 'docker-container',
+          '--driver-opt', `memory=${limits.memory}`, '--driver-opt', `cpu-quota=${limits.cpus * 100_000}`]);
+        try {
+          const subdirectory = context === '.' ? '' : context;
+          await run(['buildx', 'build', '--builder', name, '--push', '--provenance=false',
+            '--secret', 'id=GIT_AUTH_TOKEN,env=GIT_AUTH_TOKEN', '--file', dockerfile, '--tag', `${image}:${tag}`,
+            ...Object.entries(args).flatMap(([key, value]) => ['--build-arg', `${key}=${value}`]),
+            `https://github.com/${repo}.git#${ref}${subdirectory && `:${subdirectory}`}`]);
+        } finally {
+          await run(['buildx', 'rm', '--force', name]).catch((error: Error) => onLog(`No se pudo eliminar el builder: ${error.message}\n`));
+        }
+      } finally {
+        await rm(config, { recursive: true, force: true });
+      }
+    },
+  };
+}

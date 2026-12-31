@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { test } from 'node:test';
+import { secretBox, tokens } from '@deploy/adapter-crypto';
+import { sqliteStore } from '@deploy/adapter-db';
+import { issueBootstrapToken, type Deps, type GitHubIdentity } from '@deploy/core';
+import { createApp } from '../src/app.ts';
+import { fakeInfra } from './fakes.ts';
+import { loadConfig } from '../src/config.ts';
+
+const ORIGIN = 'http://panel.test';
+const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+const people: Record<string, GitHubIdentity> = { ana: { id: 1, login: 'ana' }, bob: { id: 2, login: 'bob' }, eve: { id: 3, login: 'eve' } };
+
+function harness() {
+  const infra = fakeInfra();
+  const deps: Deps = {
+    registry: infra.registry,
+    docker: infra.docker,
+    builder: infra.builder,
+    runner: infra.runner,
+    panelSnapshot: () => new Uint8Array([1]),
+    certificates: infra.certificates,
+    store: sqliteStore(':memory:', secretBox(randomBytes(32))),
+    tokens,
+    now: () => new Date(),
+    github: {
+      describeApp: async () => ({ owner: 'acme', clientId: 'Iv1.test' }),
+      authorizeUrl: ({ state }) => `https://github.test/authorize?state=${state}`,
+      identify: async ({ code }) => people[code]!,
+      userByLogin: async (login) => people[login],
+      repos: async () => [{ fullName: 'acme/web', private: true }],
+      releases: async () => [],
+      commitOf: async () => 'abc123',
+      checks: async () => ({ ok: true, detail: '' }),
+      cloneToken: async () => 'clone-token',
+      file: async () => undefined,
+    },
+  };
+  const app = createApp(deps, { publicUrl: ORIGIN });
+
+  /** Un navegador con su propio tarro de cookies. */
+  function browser() {
+    const jar = new Map<string, string>();
+    return async (method: string, path: string, body?: object, origin = ORIGIN) => {
+      const response = await app.request(`/api/v1${path}`, {
+        method,
+        headers: { origin, 'content-type': 'application/json', cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') },
+        body: body && JSON.stringify(body),
+      });
+      for (const line of response.headers.getSetCookie()) {
+        const [name, value] = line.split(';')[0]!.split('=');
+        if (value) jar.set(name!, value);
+        else jar.delete(name!);
+      }
+      return response;
+    };
+  }
+  async function login(send: ReturnType<typeof browser>, who: string) {
+    const start = await send('GET', '/auth/github');
+    const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
+    return send('GET', `/auth/github/callback?code=${who}&state=${state}`);
+  }
+  return { deps, infra, browser, login };
+}
+
+const form = (token: string) => ({ token, org: 'acme', appId: 7, clientId: 'Iv1.test', clientSecret: 'shh', privateKey: pem });
+
+test('asistente, primer super_admin y allowlist', async () => {
+  const { deps, browser, login } = harness();
+  const token = issueBootstrapToken(deps)!;
+  const owner = browser();
+  const stranger = browser();
+
+  assert.equal((await owner('POST', '/setup', form('mal'))).status, 403);
+  assert.equal((await owner('POST', '/setup', form(token), 'http://otro.test')).status, 403);
+  assert.equal((await owner('POST', '/setup', form(token))).status, 204);
+  assert.equal((await owner('POST', '/setup', form(token))).status, 409);
+
+  // Otro miembro del tailnet no puede adelantarse sin el token.
+  assert.equal((await login(stranger, 'eve')).status, 403);
+  assert.equal(deps.store.countUsers(), 0);
+
+  assert.equal((await login(owner, 'ana')).status, 302);
+  assert.equal((await (await owner('GET', '/me')).json()).role, 'super_admin');
+  assert.equal(deps.store.bootstrapHash(), undefined);
+
+  assert.equal((await login(stranger, 'eve')).status, 403);
+  assert.equal((await stranger('GET', '/me')).status, 401);
+  assert.equal(deps.store.githubApp()!.clientSecret, 'shh');
+});
+
+test('los roles limitan la gestión de miembros', async () => {
+  const { deps, browser, login } = harness();
+  const token = issueBootstrapToken(deps)!;
+  const owner = browser();
+  await owner('POST', '/setup', form(token));
+  await login(owner, 'ana');
+
+  const added = await owner('POST', '/members', { login: 'bob', role: 'admin' });
+  assert.equal(added.status, 201);
+  const bob = await added.json();
+  const admin = browser();
+  assert.equal((await login(admin, 'bob')).status, 302);
+
+  assert.equal((await admin('POST', '/members', { login: 'eve', role: 'admin' })).status, 403);
+  assert.equal((await admin('POST', '/members', { login: 'eve', role: 'viewer' })).status, 201);
+
+  const me = await (await owner('GET', '/me')).json();
+  assert.equal((await admin('DELETE', `/members/${me.id}`)).status, 403);
+  assert.equal((await owner('PATCH', `/members/${me.id}`, { role: 'admin' })).status, 409);
+
+  // Desactivar corta la sesión abierta.
+  assert.equal((await owner('PATCH', `/members/${bob.id}`, { active: false })).status, 200);
+  assert.equal((await admin('GET', '/me')).status, 401);
+});
+
+test('el servidor solo escucha en Tailscale y en puertos poco comunes', () => {
+  const env = { NODE_ENV: 'production', MASTER_KEY_FILE: import.meta.filename };
+  assert.throws(() => loadConfig({ ...env, BIND_ADDR: '0.0.0.0' }), /Tailscale/);
+  assert.throws(() => loadConfig({ ...env, BIND_ADDR: '127.0.0.1' }), /Tailscale/);
+  assert.throws(() => loadConfig({ ...env, BIND_ADDR: '100.100.100.1', PORT: '8080' }), /PORT/);
+  assert.equal(loadConfig({ ...env, BIND_ADDR: '100.100.100.1' }).publicUrl, 'http://100.100.100.1:38472');
+});
+
+test('variables: las secretas no se leen y los cambios no se pisan', async () => {
+  const { deps, browser, login } = harness();
+  const token = issueBootstrapToken(deps)!;
+  const owner = browser();
+  await owner('POST', '/setup', form(token));
+  await login(owner, 'ana');
+
+  const project = await (await owner('POST', '/projects', { slug: 'osu', name: 'osu' })).json();
+  const created = await owner('POST', `/projects/${project.id}/apps`, { slug: 'web', repo: 'acme/web', components: [{ name: 'api', image: 'ghcr.io/acme/api' }] });
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  const component = (await (await owner('GET', `/apps/${id}`)).json()).components[0];
+  const path = `/components/${component.id}/prod/env`;
+
+  let response = await owner('PATCH', path, { revision: 0, set: [{ key: 'JWT', value: 'ultra-secreto', secret: true }, { key: 'LOG', value: 'info', secret: false }] });
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.ok(!text.includes('ultra-secreto') && text.includes('info'));
+  assert.equal(deps.store.envVars(component.id, 'prod')[0]!.value, 'ultra-secreto');
+
+  // Revisión vieja, destapar un secreto y crear sin valor: rechazados.
+  assert.equal((await owner('PATCH', path, { revision: 0, remove: ['LOG'] })).status, 409);
+  assert.equal((await owner('PATCH', path, { revision: 1, set: [{ key: 'JWT', secret: false }] })).status, 422);
+  assert.equal((await owner('PATCH', path, { revision: 1, set: [{ key: 'NUEVA', secret: false }] })).status, 422);
+  // Convertir una común en secreta conserva el valor.
+  assert.equal((await owner('PATCH', path, { revision: 1, set: [{ key: 'LOG', secret: true }] })).status, 200);
+  assert.equal(deps.store.envVars(component.id, 'prod')[1]!.value, 'info');
+  // Cada entorno es independiente.
+  assert.deepEqual((await (await owner('GET', `/components/${component.id}/quality/env`)).json()).variables, []);
+
+  await owner('POST', '/members', { login: 'bob', role: 'deployer', apps: [id] });
+  await owner('POST', '/members', { login: 'eve', role: 'viewer', apps: [id] });
+  const deployer = browser();
+  const viewer = browser();
+  await login(deployer, 'bob');
+  await login(viewer, 'eve');
+  assert.equal((await deployer('GET', path)).status, 200);
+  assert.equal((await deployer('PATCH', path, { revision: 2, remove: ['LOG'] })).status, 403);
+  assert.equal((await viewer('GET', path)).status, 403);
+
+  assert.equal((await owner('DELETE', `/projects/${project.id}`)).status, 409);
+  assert.equal((await owner('DELETE', `/apps/${id}`)).status, 204);
+  assert.equal(deps.store.envVars(component.id, 'prod').length, 0);
+});
+
+test('un dominio solo puede usarse una vez', async () => {
+  const { deps, browser, login } = harness();
+  const token = issueBootstrapToken(deps)!;
+  const owner = browser();
+  await owner('POST', '/setup', form(token));
+  await login(owner, 'ana');
+  const project = await (await owner('POST', '/projects', { slug: 'p', name: 'P' })).json();
+  const { id } = await (await owner('POST', `/projects/${project.id}/apps`, { slug: 'a', repo: 'acme/web', components: [{ name: 'web', image: 'ghcr.io/acme/web' }] })).json();
+  const component = (await (await owner('GET', `/apps/${id}`)).json()).components[0];
+
+  assert.equal((await owner('PUT', `/components/${component.id}/prod/config`, { domain: 'a.example.com', replicas: 2 })).status, 422);
+  assert.equal((await owner('POST', '/domains', { name: 'example.com', environments: ['quality', 'prod'], tls: 'http' })).status, 201);
+  assert.equal((await owner('PUT', `/components/${component.id}/prod/config`, { domain: 'a.example.com', replicas: 2 })).status, 200);
+  assert.equal((await owner('PUT', `/components/${component.id}/prod/config`, { domain: 'a.example.com', replicas: 3 })).status, 200);
+  assert.equal((await owner('PUT', `/components/${component.id}/quality/config`, { domain: 'a.example.com', replicas: 1 })).status, 409);
+});
+
+test('cada miembro ve solo sus apps y los entornos se crean a medida', async () => {
+  const { deps, browser, login } = harness();
+  const token = issueBootstrapToken(deps)!;
+  const owner = browser();
+  await owner('POST', '/setup', form(token));
+  await login(owner, 'ana');
+  const project = await (await owner('POST', '/projects', { slug: 'p', name: 'P' })).json();
+  const make = async (slug: string) =>
+    (await (await owner('POST', `/projects/${project.id}/apps`, { slug, repo: 'acme/web', components: [{ name: 'web', image: 'ghcr.io/acme/web' }] })).json()).id as string;
+  const mine = await make('mia');
+  const other = await make('ajena');
+  const bob = await (await owner('POST', '/members', { login: 'bob', role: 'deployer', apps: [mine] })).json();
+  const member = browser();
+  await login(member, 'bob');
+
+  assert.deepEqual((await (await member('GET', `/projects/${project.id}`)).json()).apps.map((a: { slug: string }) => a.slug), ['mia']);
+  assert.equal((await member('GET', `/apps/${other}`)).status, 404);
+  assert.equal((await member('GET', `/apps/${other}/prod/state`)).status, 404);
+  assert.equal((await member('GET', `/apps/${mine}`)).status, 200);
+  await owner('PATCH', `/members/${bob.id}`, { apps: [] });
+  assert.equal((await member('GET', `/apps/${mine}`)).status, 404);
+  assert.deepEqual(await (await member('GET', '/projects')).json(), []);
+
+  const staging = await (await owner('POST', '/environments', { slug: 'staging', name: 'Staging', requiresConfirm: false, deployRole: 'admin' })).json();
+  assert.ok((await (await owner('GET', `/apps/${mine}`)).json()).components[0].environments.staging);
+  assert.equal((await owner('DELETE', `/environments/${staging.id}`)).status, 422);
+  assert.equal((await owner('DELETE', `/environments/${staging.id}?confirm=staging`)).status, 204);
+  assert.equal((await owner('GET', `/apps/${mine}/staging/state`)).status, 404);
+});

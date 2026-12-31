@@ -1,0 +1,20 @@
+{
+  "name": "@deploy/ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles": "./src/styles.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/national-park": "^6.0.2",
+    "@sillarui/core": "1.5.0",
+    "@sillarui/react": "1.5.0",
+    "@sillarui/styles": "1.5.0",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4"
+  }
+}

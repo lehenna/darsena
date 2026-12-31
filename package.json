@@ -1,0 +1,23 @@
+{
+  "name": "darsena",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "pnpm --filter @deploy/web build",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint:ui": "node scripts/check-ui-boundary.ts",
+    "check": "pnpm typecheck && pnpm lint:ui && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "@types/node": "^26.6.12"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "packageManager": "pnpm@12.25.1"
+}

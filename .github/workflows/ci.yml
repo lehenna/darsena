@@ -1,0 +1,33 @@
+name: CI
+
+# Pruebas en cada pull request. release.yml las repite antes de publicar.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: Instalador, con Docker simulado
+        run: |
+          sh deploy/test-install.sh dash
+          sh deploy/test-install.sh bash
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Imagen e instalador, con Docker y Swarm reales
+        run: sh deploy/test-docker.sh

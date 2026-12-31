@@ -1,0 +1,35 @@
+# Solo el panel, por Tailscale y sin Traefik. Lo despliega install.sh.
+services:
+  dashboard:
+    image: ${DASHBOARD_IMAGE:?}
+    environment:
+      BIND_ADDR: ${TAILSCALE_IP:?}
+      # URL que escribes en el navegador; la Callback URL de la GitHub App sale de aquí.
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      PORT: ${DASHBOARD_PORT:-38472}
+      DATABASE_PATH: /data/dashboard.db
+      MASTER_KEY_FILE: /run/secrets/deploy_master_key
+    secrets: [deploy_master_key]
+    volumes:
+      - data:/data
+      - certs:/certs
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [hostnet]
+    deploy:
+      replicas: 1 # SQLite
+      placement: { constraints: ["node.labels.darsena.panel == true"] }
+      update_config: { order: stop-first, failure_action: rollback }
+      resources: { limits: { memory: 512M } }
+
+networks:
+  hostnet:
+    name: host
+    external: true
+
+volumes:
+  data:
+  certs:
+
+secrets:
+  deploy_master_key:
+    external: true

@@ -1,0 +1,77 @@
+# Rules for working on Dársena
+
+Dársena is a self-hosted deployment panel for Docker Swarm. These rules apply to every change, by a person or an agent.
+Read [docs/development.md](docs/development.md) to build and test.
+
+## Code
+
+### SOLID, always
+
+- **Single responsibility:** one reason to change per file and package. One file per screen or screen section.
+- **Open/closed:** add a feature by adding code, not by growing a list or a `switch`. A new database is an entry in `SERVICES`.
+- **Liskov substitution:** anything behind a port is replaceable, including by a test double.
+- **Interface segregation:** the consumer declares the smallest interface it needs.
+- **Dependency inversion:** `packages/core` depends on nothing; adapters implement its ports; only `apps/server/src/compose.ts` wires them.
+
+### Layout
+
+| Folder | What goes there |
+| --- | --- |
+| `packages/core` | Domain, use cases and ports. No I/O. |
+| `packages/adapter-*` | SQLite, Docker, GitHub and cryptography. |
+| `packages/contracts` | What crosses the network: Zod schemas and their types. |
+| `packages/ui` | The only place that imports the UI library (`scripts/check-ui-boundary.ts` checks it). |
+| `apps/server` | HTTP API and scheduled work. |
+| `apps/web` | The panel. |
+| `deploy`, `install.sh` | Swarm stacks and the installer. |
+
+### Reuse, never duplicate
+
+Search before writing. If it almost fits, generalize it. A second copy is a bug.
+
+### Early returns and negated guards
+
+Check what is wrong first, return, and leave the main path unindented. No `else` after `return`, no nested `if` when two
+guards do, no chained ternaries. In React, return loading, error and empty states before the content.
+
+### Do not over-build
+
+No abstraction without a current use.
+
+### Language
+
+Identifiers and documentation are in English. Code comments are in Spanish and explain why, not what.
+**The panel and the installer speak Spanish**: that is what the people who operate it read.
+
+## UI and UX
+
+Follow the [Sillar UI rules](https://github.com/lehenna/sillarui/blob/main/docs/ui-rules.md), and:
+
+- Simple first. Advanced options go behind a collapsible, a tab or a dialog.
+- Help for beginners next to the thing it explains, with a link to official documentation.
+- State is shown with chips; color never carries meaning alone.
+- Nobody's role is shown in the header: it is only visible where members are managed.
+
+## Security
+
+- Secrets are stored encrypted and never returned by the API.
+- The panel listens only on a Tailscale address.
+- Nothing destructive happens without an explicit confirmation, and volumes are never deleted.
+
+## Commits
+
+`type(scope): short description`, imperative, lowercase, in English: `feat`, `add`, `fix`, `refactor`, `delete`,
+`docs`, `test`, `chore`.
+
+- One logical change per commit.
+- A new version is committed as `chore(release): new version <version>`.
+- Never rewrite `main` or a published tag without the owner asking.
+- **No `Co-Authored-By` lines and no session or tool links.**
+- Author and committer are the person who owns the change, never a tool or an agent.
+
+## Before committing
+
+```sh
+pnpm check                 # types, UI boundary, tests and build
+sh deploy/test-install.sh  # installer, with a simulated Docker
+```

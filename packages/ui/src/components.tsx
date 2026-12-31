@@ -1,0 +1,280 @@
+/*
+ * Única frontera con la librería visual. Para cambiar de librería se reescribe
+ * este archivo conservando las propiedades; la aplicación no cambia.
+ */
+import {
+  Alert, AppShell, Badge as SlBadge, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
+  Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
+} from '@sillarui/react';
+import { apply, openDialog, read } from '@sillarui/core';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+
+/** Oscuro salvo que la persona haya elegido claro; la elección queda en una cookie. */
+export function initTheme() {
+  const saved = read();
+  apply({ ...saved, theme: saved.theme === 'light' ? 'light' : 'dark' });
+}
+const ThemeSwitch = () => <ThemeToggle label="Cambiar entre tema oscuro y claro" />;
+
+export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
+interface Field { name: string; label: string; hint?: string; required?: boolean; defaultValue?: string }
+
+export function Button(props: {
+  children: ReactNode; intent?: 'primary' | 'quiet' | 'danger'; submit?: boolean;
+  loading?: boolean; disabled?: boolean; href?: string; onClick?: () => void;
+}) {
+  const variant = props.intent === 'primary' ? 'accent' : props.intent === 'danger' ? 'danger' : 'outline';
+  return (
+    <SlButton variant={variant} size="md" type={props.submit ? 'submit' : 'button'} busy={props.loading}
+      disabled={props.disabled || props.loading} href={props.href} onClick={props.onClick}>
+      {props.children}
+    </SlButton>
+  );
+}
+
+export const TextField = ({ defaultValue, ...p }: Field) => <Input {...p} defaultValue={defaultValue} autoComplete="off" />;
+export const SecretField = (p: Field) => <PasswordInput {...p} autoComplete="off" />;
+export const TextArea = (p: Field) => <Textarea {...p} rows={6} spellCheck={false} />;
+
+export const SelectField = (p: Field & { options: { value: string; label: string }[]; onChange?: (value: string) => void }) => (
+  <Select key={p.defaultValue} name={p.name} label={p.label} hint={p.hint} options={p.options}
+    onChange={(event: FormEvent) => p.onChange?.((event.target as HTMLSelectElement).value)}
+    {...(p.defaultValue ? { value: p.defaultValue } : {})} />
+);
+
+export const CheckField = ({ name, label, defaultChecked }: { name: string; label: string; defaultChecked?: boolean }) => (
+  <Checkbox name={name} label={label} defaultChecked={defaultChecked} />
+);
+
+/** Formulario que entrega sus campos como objeto. */
+export function Form({ onSubmit, children }: { onSubmit: (values: Record<string, string>, form: HTMLFormElement) => void; children: ReactNode }) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>, event.currentTarget);
+      }}
+    >
+      <Stack>{children}</Stack>
+    </form>
+  );
+}
+
+export const Stack = ({ children }: { children: ReactNode }) => <SlStack gap="md">{children}</SlStack>;
+export const Row = ({ children }: { children: ReactNode }) => <div className="ui-row">{children}</div>;
+export const Panel = ({ title, children }: { title?: string; children: ReactNode }) => (
+  <Card><Stack>{title && <Heading level={2}>{title}</Heading>}{children}</Stack></Card>
+);
+export const Title = ({ children }: { children: ReactNode }) => <Heading level={1}>{children}</Heading>;
+export const Muted = ({ children }: { children: ReactNode }) => <Text tone="muted"><span className="ui-wrap">{children}</span></Text>;
+export const Notice = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <Alert tone={tone}>{children}</Alert>;
+export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <SlBadge tone={tone}>{children}</SlBadge>;
+export const Loading = () => <Spinner label="Cargando" />;
+/** Divulgación progresiva: lo avanzado queda plegado. */
+export const More = ({ summary, children }: { summary: string; children: ReactNode }) => <Collapsible summary={summary}>{children}</Collapsible>;
+
+export const Narrow = ({ children }: { children: ReactNode }) => (
+  <main className="ui-narrow"><Stack><div className="ui-end"><ThemeSwitch /></div>{children}</Stack></main>
+);
+
+export function Shell({ brand, account, nav, children }: {
+  brand: string; account: ReactNode; nav: { label: string; current: boolean; onSelect: () => void }[]; children: ReactNode;
+}) {
+  // En pantallas estrechas el menú es un cajón: se cierra al elegir.
+  const select = (item: { onSelect: () => void }) => {
+    document.querySelector<HTMLElement>('[popover]:popover-open')?.hidePopover();
+    item.onSelect();
+  };
+  return (
+    <AppShell
+      slots={{
+        header: <div className="ui-bar"><strong>{brand}</strong><div className="ui-actions"><ThemeSwitch />{account}</div></div>,
+        nav: (
+          <Stack>
+            {nav.map((item) => (
+              <Button key={item.label} intent={item.current ? 'primary' : 'quiet'} onClick={() => select(item)}>{item.label}</Button>
+            ))}
+          </Stack>
+        ),
+      }}
+    >
+      <div className="ui-page"><Stack>{children}</Stack></div>
+    </AppShell>
+  );
+}
+
+export function DataTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: { id: string; cells: ReactNode[] }[] }) {
+  return (
+    <div className="ui-table">
+      <table aria-label={caption}>
+        <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.id}>{row.cells.map((cell, i) => <td key={columns[i]}>{cell}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Se muestra mientras está montado; avisa si se confirmó o se canceló. */
+export function ConfirmDialog(props: { title: string; confirmLabel: string; children: ReactNode; onClose: (confirmed: boolean) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const close = useRef(props.onClose);
+  close.current = props.onClose;
+  useEffect(() => {
+    const dialog = host.current!.querySelector('dialog')!;
+    const done = () => close.current(dialog.returnValue === 'confirm');
+    dialog.addEventListener('close', done);
+    if (!dialog.open) openDialog(dialog.id);
+    return () => dialog.removeEventListener('close', done);
+  }, []);
+  return (
+    <div ref={host}>
+      <SlConfirm title={props.title} confirm={props.confirmLabel} cancel="Cancelar">{props.children}</SlConfirm>
+    </div>
+  );
+}
+
+/** Ventana para crear o editar. Está abierta mientras esté montada. */
+export function Modal({ title, description, children, onClose }: { title: string; description?: string; children: ReactNode; onClose: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const dialog = host.current!.querySelector('dialog')!;
+    const done = () => close.current();
+    dialog.addEventListener('close', done);
+    if (!dialog.open) openDialog(dialog.id);
+    return () => dialog.removeEventListener('close', done);
+  }, []);
+  return (
+    <div ref={host}>
+      <SlDialog title={title} description={description} closeLabel="Cerrar" size="lg"><Stack>{children}</Stack></SlDialog>
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({ label, tabs, value, onChange }: {
+  label: string; tabs: { value: T; label: string }[]; value: T; onChange: (value: T) => void;
+}) {
+  return (
+    <div className="ui-tabs" role="tablist" aria-label={label}>
+      {tabs.map((tab) => (
+        <button key={tab.value} type="button" role="tab" aria-selected={tab.value === value} onClick={() => onChange(tab.value)}>{tab.label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Título de página, con volver y acciones. */
+export function PageHeader({ title, subtitle, back, actions }: {
+  title: string; subtitle?: string; back?: { label: string; onClick: () => void }; actions?: ReactNode;
+}) {
+  return (
+    <header className="ui-header">
+      {back && <button type="button" className="ui-back" onClick={back.onClick}>← {back.label}</button>}
+      <div className="ui-bar">
+        <div><Heading level={1}>{title}</Heading>{subtitle && <Muted>{subtitle}</Muted>}</div>
+        {actions && <div className="ui-actions">{actions}</div>}
+      </div>
+    </header>
+  );
+}
+
+export const Cards = ({ children }: { children: ReactNode }) => <div className="ui-cards">{children}</div>;
+export const CardButton = ({ title, detail, onClick }: { title: string; detail?: string; onClick: () => void }) => (
+  <button type="button" className="ui-card" onClick={onClick}><strong>{title}</strong>{detail && <span>{detail}</span>}</button>
+);
+export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <div className="ui-empty"><strong>{title}</strong>{children}</div>
+);
+export const Log = ({ text }: { text: string }) => <pre className="ui-log" tabIndex={0}>{text || 'Sin salida todavía.'}</pre>;
+
+/** Quién ha entrado, con su menú. Sin avatar muestra la inicial. */
+export function AccountMenu({ name, avatarUrl, onSignOut }: { name: string; avatarUrl?: string; onSignOut: () => void }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="ui-account">
+      <DropdownMenuRoot placement="bottom">
+        <DropdownMenuTrigger target="ui-account-menu" variant="ghost">
+          {avatarUrl && !broken
+            ? <img className="ui-avatar" src={avatarUrl} alt="" onError={() => setBroken(true)} />
+            : <span className="ui-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+          <span className="ui-who"><strong>{name}</strong></span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent id="ui-account-menu">
+          <DropdownMenuLabel>{name}</DropdownMenuLabel>
+          <DropdownMenuItem tone="danger" onClick={onSignOut}>Cerrar sesión</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenuRoot>
+    </div>
+  );
+}
+
+export type ChipTone = 'ok' | 'warn' | 'bad' | 'busy' | 'off' | 'info';
+/** Semáforo: el color acompaña siempre a un texto, nunca va solo. */
+export const Chip = ({ tone, children }: { tone: ChipTone; children: ReactNode }) => (
+  <span className={`ui-chip ui-chip-${tone}`}><i aria-hidden="true" />{children}</span>
+);
+export const Chips = ({ children }: { children: ReactNode }) => <span className="ui-chips">{children}</span>;
+
+/** Tarjeta del mapa: qué es, cómo está y con qué se relaciona. */
+export const Tile = ({ title, kind, lines, chips, footer, onClick }: {
+  title: string; kind: string; lines: string[]; chips: ReactNode; footer?: ReactNode; onClick: () => void;
+}) => (
+  <button type="button" className="ui-tile" onClick={onClick}>
+    <span className="ui-tile-kind">{kind}</span>
+    <strong>{title}</strong>
+    {lines.map((line) => <span key={line} className="ui-tile-line">{line}</span>)}
+    <span className="ui-chips">{chips}</span>
+    {footer && <span className="ui-tile-foot">{footer}</span>}
+  </button>
+);
+export const Tag = ({ children }: { children: ReactNode }) => <span className="ui-tag">{children}</span>;
+export const Section = ({ title, note, actions, children }: { title: string; note?: string; actions?: ReactNode; children: ReactNode }) => (
+  <section className="ui-section">
+    <div className="ui-bar">
+      <div><Heading level={2}>{title}</Heading>{note && <p className="ui-note">{note}</p>}</div>
+      {actions && <div className="ui-actions">{actions}</div>}
+    </div>
+    {children}
+  </section>
+);
+
+/** Ayuda plegada para quien empieza, con enlaces a la documentación oficial. */
+export const Help = ({ title, children, links }: { title: string; children: ReactNode; links?: { label: string; href: string }[] }) => (
+  <details className="ui-help">
+    <summary>{title}</summary>
+    <div>
+      {children}
+      {links && (
+        <ul>{links.map((link) => <li key={link.href}><a href={link.href} target="_blank" rel="noreferrer">{link.label} ↗</a></li>)}</ul>
+      )}
+    </div>
+  </details>
+);
+
+export interface LogLine { id: number; time: string; level: string; text: string }
+/** Registro coloreado por nivel; sigue el final mientras nadie suba a leer. */
+export function LogView({ lines }: { lines: LogLine[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight;
+  }, [lines]);
+  return (
+    <div ref={box} className="ui-log ui-logview" tabIndex={0} role="log" aria-label="Registro del servicio"
+      onScroll={() => { const b = box.current!; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}>
+      {lines.length === 0 ? 'Nada que mostrar.' : lines.map((line) => (
+        <div key={line.id} className={`ui-line ui-line-${line.level}`}>
+          <time>{line.time}</time><b>{line.level === 'other' ? '' : line.level}</b><span>{line.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+export const Toggle = ({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) => (
+  <button type="button" className="ui-toggle" aria-pressed={pressed} onClick={onClick}>{children}</button>
+);
+
+export const SearchField = ({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) => (
+  <input className="ui-search" type="search" aria-label={label} placeholder={`${label}…`} value={value} onChange={(e) => onChange(e.target.value)} />
+);

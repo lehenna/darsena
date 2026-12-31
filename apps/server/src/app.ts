@@ -1,0 +1,139 @@
+import { createHash } from 'node:crypto';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { secureHeaders } from 'hono/secure-headers';
+import { z } from 'zod';
+import { addMemberSchema, claimSchema, setupSchema, updateMemberSchema } from '@deploy/contracts';
+import { catalogRoutes } from './catalog.ts';
+import {
+  addMember, authenticate, checkBootstrapToken, DomainError, initialize, listMembers, removeMember,
+  SESSION_DAYS, setupStatus, signIn, signOut, updateMember, type Deps, type ErrorCode, type User,
+} from '@deploy/core';
+
+const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 422 | 502> = {
+  invalid_token: 403, already_initialized: 409, not_initialized: 409, invalid_app: 422,
+  not_allowed: 403, claim_required: 403, forbidden: 403, not_found: 404, conflict: 409, value_required: 422, github_error: 502,
+  confirmation_required: 422, image_missing: 422, docker_error: 502, domain_not_allowed: 422, invalid_config: 422,
+};
+
+export function createApp(deps: Deps, options: { publicUrl: string }) {
+  const { publicUrl } = options;
+  const callbackUrl = `${publicUrl}/api/v1/auth/github/callback`;
+  const cookie = { httpOnly: true, sameSite: 'Lax', path: '/', secure: publicUrl.startsWith('https:') } as const;
+
+  const app = new Hono<{ Variables: { user: User } }>();
+  app.use(secureHeaders({
+    strictTransportSecurity: false,
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https://avatars.githubusercontent.com'],
+      frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'self'"],
+    },
+  }));
+
+  app.onError((error, c) => {
+    if (error instanceof DomainError) return c.json({ error: { code: error.code, message: error.message } }, STATUS[error.code]);
+    if (error instanceof z.ZodError) {
+      const issue = error.issues[0]!;
+      return c.json({ error: { code: 'invalid_input', message: `${issue.path.join('.')}: ${issue.message}` } }, 422);
+    }
+    console.error(error);
+    return c.json({ error: { code: 'internal', message: 'Error interno.' } }, 500);
+  });
+
+  const api = new Hono<{ Variables: { user: User } }>();
+  api.use(bodyLimit({ maxSize: 512 * 1024 }));
+  // Toda mutación tiene que venir de la propia interfaz.
+  api.use(async (c, next) => {
+    c.header('cache-control', 'no-store');
+    if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') !== publicUrl) {
+      return c.json({ error: { code: 'bad_origin', message: `Abre el panel desde ${publicUrl}.` } }, 403);
+    }
+    await next();
+  });
+
+  const body = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> => schema.parse(await c.req.json().catch(() => ({})));
+  const claimFor = (c: Context, token: string) => setCookie(c, 'claim', token, { ...cookie, maxAge: 1800 });
+
+  api.get('/setup/status', (c) => c.json({ ...setupStatus(deps), callbackUrl }));
+  api.post('/setup', async (c) => {
+    const { token, ...githubApp } = await body(c, setupSchema);
+    await initialize(deps, token, githubApp);
+    claimFor(c, token);
+    return c.body(null, 204);
+  });
+  api.post('/setup/claim', async (c) => {
+    const { token } = await body(c, claimSchema);
+    checkBootstrapToken(deps, token);
+    claimFor(c, token);
+    return c.body(null, 204);
+  });
+
+  const installed = () => {
+    const githubApp = deps.store.githubApp();
+    if (!githubApp) throw new DomainError('not_initialized', 'Falta completar la configuración inicial.');
+    return githubApp;
+  };
+
+  api.get('/auth/github', (c) => {
+    const state = deps.tokens.random();
+    const verifier = deps.tokens.random();
+    setCookie(c, 'oauth', `${state}.${verifier}`, { ...cookie, maxAge: 600 });
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    return c.redirect(deps.github.authorizeUrl({ clientId: installed().clientId, redirectUri: callbackUrl, state, challenge }));
+  });
+
+  api.get('/auth/github/callback', async (c) => {
+    const [state, verifier] = (getCookie(c, 'oauth') ?? '').split('.');
+    deleteCookie(c, 'oauth', cookie);
+    const code = c.req.query('code');
+    const denied = (message: string, status: 403 | 502) =>
+      c.html(`<!doctype html><meta charset="utf-8"><title>Acceso denegado</title><h1>Acceso denegado</h1><p>${message}</p><p><a href="/">Volver</a></p>`, status);
+    if (!code || !state || !verifier || !deps.tokens.equals(state, c.req.query('state') ?? '')) {
+      return denied('El inicio de sesión caducó o no es válido. Vuelve a intentarlo.', 403);
+    }
+    try {
+      const { clientId, clientSecret } = installed();
+      const identity = await deps.github.identify({ clientId, clientSecret, code, verifier, redirectUri: callbackUrl });
+      const { session } = signIn(deps, identity, getCookie(c, 'claim'));
+      deleteCookie(c, 'claim', cookie);
+      setCookie(c, 'session', session, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
+      return c.redirect('/');
+    } catch (error) {
+      // Los mensajes de dominio son texto fijo: no llevan datos de la petición.
+      if (error instanceof DomainError) return denied(error.message, error.code === 'github_error' ? 502 : 403);
+      throw error;
+    }
+  });
+
+  api.use(async (c, next) => {
+    const user = authenticate(deps, getCookie(c, 'session'));
+    if (!user) return c.json({ error: { code: 'unauthenticated', message: 'Inicia sesión.' } }, 401);
+    c.set('user', user);
+    await next();
+  });
+
+  const member = ({ id, login, name, avatarUrl, role, active, createdAt }: User) => ({ id, login, name, avatarUrl, role, active, createdAt });
+
+  api.get('/me', (c) => c.json(member(c.get('user'))));
+  api.post('/auth/logout', (c) => {
+    signOut(deps, getCookie(c, 'session'));
+    deleteCookie(c, 'session', cookie);
+    return c.body(null, 204);
+  });
+  api.get('/members', (c) => c.json(listMembers(deps, c.get('user')).map((m) => ({ ...member(m), apps: m.apps }))));
+  api.post('/members', async (c) => {
+    const input = await body(c, addMemberSchema);
+    return c.json(member(await addMember(deps, c.get('user'), input.login, input.role, input.apps)), 201);
+  });
+  api.patch('/members/:id', async (c) => c.json(member(updateMember(deps, c.get('user'), c.req.param('id'), await body(c, updateMemberSchema)))));
+  api.delete('/members/:id', (c) => {
+    removeMember(deps, c.get('user'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  catalogRoutes(api, deps, body);
+  api.all('*', (c) => c.json({ error: { code: 'not_found', message: 'No existe.' } }, 404));
+
+  app.route('/api/v1', api);
+  return app;
+}

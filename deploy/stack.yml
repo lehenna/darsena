@@ -1,0 +1,86 @@
+# Traefik (público 80/443) + panel (solo Tailscale). Lo despliega install.sh.
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.6.0
+    environment:
+      SERVICES: 1
+      TASKS: 1
+      NETWORKS: 1
+      NODES: 1
+      SWARM: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [socket]
+    deploy:
+      placement: { constraints: ["node.labels.darsena.panel == true"] }
+      resources: { limits: { memory: 64M } }
+
+  traefik:
+    image: traefik:v3.8.3
+    command:
+      - --providers.swarm.endpoint=tcp://socket-proxy:2375
+      - --providers.swarm.exposedByDefault=false
+      - --providers.swarm.network=proxy_net
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?}
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      # Certificados propios que escribe el panel.
+      - --providers.file.directory=/certs
+      - --providers.file.watch=true
+      - --accesslog=true
+    ports:
+      - { target: 80, published: 80, mode: host }
+      - { target: 443, published: 443, mode: host }
+    volumes:
+      - acme:/acme
+      - certs:/certs:ro
+    networks: [socket, proxy]
+    deploy:
+      placement: { constraints: ["node.labels.darsena.panel == true"] }
+      resources: { limits: { memory: 256M } }
+
+  dashboard:
+    image: ${DASHBOARD_IMAGE:?}
+    environment:
+      BIND_ADDR: ${TAILSCALE_IP:?}
+      # URL que escribes en el navegador; la Callback URL de la GitHub App sale de aquí.
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      PORT: ${DASHBOARD_PORT:-38472}
+      DATABASE_PATH: /data/dashboard.db
+      MASTER_KEY_FILE: /run/secrets/deploy_master_key
+    secrets: [deploy_master_key]
+    volumes:
+      - data:/data
+      - certs:/certs
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [hostnet]
+    deploy:
+      replicas: 1 # SQLite
+      placement: { constraints: ["node.labels.darsena.panel == true"] }
+      update_config: { order: stop-first, failure_action: rollback }
+      resources: { limits: { memory: 512M } }
+
+networks:
+  socket:
+    driver: overlay
+    internal: true
+  proxy:
+    name: proxy_net
+    external: true
+  hostnet:
+    name: host
+    external: true
+
+volumes:
+  acme:
+  data:
+  certs:
+
+secrets:
+  deploy_master_key:
+    external: true

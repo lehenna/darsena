@@ -1,0 +1,54 @@
+import type { Member } from '@deploy/contracts';
+import { AccountMenu, Shell } from '@deploy/ui';
+import { useState } from 'react';
+import { api } from '../api.ts';
+import { AppView } from './AppView.tsx';
+import { Audit } from './Audit.tsx';
+import { Domains } from './Domains.tsx';
+import { Environments } from './Environments.tsx';
+import { Guide } from './Guide.tsx';
+import { Overview } from './Overview.tsx';
+import { Members } from './Members.tsx';
+import { Nodes } from './Nodes.tsx';
+import { Projects } from './Projects.tsx';
+import { ProjectView } from './ProjectView.tsx';
+import { Settings } from './Settings.tsx';
+
+type Section = 'home' | 'guide' | 'projects' | 'nodes' | 'domains' | 'environments' | 'members' | 'audit' | 'settings';
+
+export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
+  const manager = me.role === 'admin' || me.role === 'super_admin';
+  const [section, setSection] = useState<Section>('home');
+  const [projectId, setProjectId] = useState<string>();
+  const [appId, setAppId] = useState<string>();
+  const [environment, setEnvironment] = useState<string>();
+  const open = (project?: string, app?: string) => {
+    setProjectId(project);
+    setAppId(app);
+  };
+  const item = (id: Section, label: string) => ({ label, current: section === id, onSelect: () => { setSection(id); open(); } });
+  const admin: [Section, string][] = [['nodes', 'Servidores'], ['domains', 'Dominios'], ['environments', 'Entornos'], ['members', 'Miembros'], ['audit', 'Auditoría'], ['settings', 'Ajustes']];
+  const pages = { nodes: <Nodes me={me} />, domains: <Domains />, environments: <Environments />, members: <Members me={me} />, audit: <Audit />, settings: <Settings me={me} /> };
+
+  return (
+    <Shell
+      brand="Dársena"
+      account={<AccountMenu name={me.name ?? me.login} avatarUrl={me.avatarUrl}
+        onSignOut={() => void api('POST', '/auth/logout').finally(onSignOut)} />}
+      nav={[item('home', 'Inicio'), item('projects', 'Proyectos'), ...(manager ? admin.map(([id, label]) => item(id, label)) : []), item('guide', 'Guía')]}
+    >
+      {section === 'guide' ? <Guide /> : section === 'home' && !appId ? (
+        <Overview canEdit={manager} environment={environment} onEnvironment={setEnvironment}
+          onOpen={(project, app) => { setSection('projects'); open(project, app); }} />
+      ) : section !== 'projects' && section !== 'home' && manager ? (
+        pages[section]
+      ) : appId ? (
+        <AppView key={appId} id={appId} me={me} onBack={(project) => open(project)} />
+      ) : projectId ? (
+        <ProjectView key={projectId} id={projectId} canEdit={manager} onBack={() => open()} onOpen={(app) => open(projectId, app)} />
+      ) : (
+        <Projects canEdit={manager} onOpen={(id) => open(id)} />
+      )}
+    </Shell>
+  );
+}
