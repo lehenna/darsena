@@ -1,5 +1,5 @@
 import type { ClusterNode, Member } from '@deploy/contracts';
-import { Button, Chip, DataTable, Loading, Muted, Notice, Panel, Row } from '@deploy/ui';
+import { Button, Chip, DataTable, Loading, Muted, Notice, PageHeader, Row } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -26,7 +26,8 @@ export function Nodes({ me }: { me: Member }) {
   };
 
   return (
-    <Panel title="Servidores">
+    <>
+      <PageHeader title="Servidores" subtitle="Las máquinas donde corren tus apps." />
       <Topic id="nodes" />
       {error && <Notice tone="danger">{error}</Notice>}
       <DataTable caption="Servidores" columns={['Nombre', 'IP', 'Recursos', 'Estado', '']}
@@ -59,6 +60,6 @@ export function Nodes({ me }: { me: Member }) {
           run: () => void act(() => api('PUT', `/nodes/${target.id}`, { availability: 'drain' })),
         }} />
       )}
-    </Panel>
+    </>
   );
 }

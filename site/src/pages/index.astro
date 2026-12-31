@@ -1,5 +1,5 @@
 ---
-import { Arches, BrowserFrame, CodeBox, FeatureCard, Footer, Grid, Kicker, Navbar, Section, ThemeToggle, Timeline } from '@sillarui/astro';
+import { BrowserFrame, CodeBox, FeatureCard, Footer, Grid, Kicker, Navbar, Section, ThemeToggle, Timeline } from '@sillarui/astro';
 import { Image } from 'astro:assets';
 import connections from '../assets/connections.png';
 import logs from '../assets/logs.png';
@@ -22,7 +22,6 @@ const shots = [
 ---
 
 <Layout title="Dársena: deploy your apps on your own servers" description="Self-hosted deployment panel for Docker Swarm: GitHub releases, databases ready to use and private access over Tailscale.">
-  <Arches />
   <Navbar items={nav}>
     <a slot="brand" href={base} class="brand"><img src={`${base}favicon.svg`} alt="" width="32" height="32" /> Dársena</a>
     <ThemeToggle slot="actions" />
@@ -38,6 +37,7 @@ const shots = [
         <a class="cta" href="#install">Install it</a>
       </div>
       <p class="note">The demo runs entirely in your browser: nothing is deployed or sent anywhere. The panel speaks Spanish.</p>
+      <span class="d-waterline hero-wave" aria-hidden="true"></span>
     </header>
 
     <div class="wrap">

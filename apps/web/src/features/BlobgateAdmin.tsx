@@ -23,7 +23,7 @@ export function BlobgateAdmin({ appId, environment }: { appId: string; environme
   );
 
   return (
-    <Panel title="Administrar este Blobgate">
+    <Panel title="Administrar este Blobgate" status={data?.configured && <Chip tone="ok">Conectado</Chip>}>
       {error && <Notice tone="danger">{error}</Notice>}
       {!data ? !error && <Loading /> : !data.configured ? (
         <>
@@ -33,7 +33,6 @@ export function BlobgateAdmin({ appId, environment }: { appId: string; environme
       ) : (
         <>
           <Row>
-            <Chip tone="ok">Conectado</Chip>
             <Button href={data.url}>Abrir Blobgate</Button>
             <Button intent="danger" onClick={() => void act(() => api('DELETE', path))}>Olvidar token</Button>
           </Row>

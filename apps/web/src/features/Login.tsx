@@ -16,7 +16,7 @@ export function Login({ hasOwner }: { hasOwner: boolean }) {
 
   return (
     <Narrow>
-      <Title>Dársena</Title>
+      <Title>Entrar al puerto</Title>
       <Panel>
         <Muted>{hasOwner ? 'Solo entran las cuentas autorizadas.' : 'La primera cuenta que entre será super_admin.'}</Muted>
         <Button intent="primary" href="/api/v1/auth/github">Entrar con GitHub</Button>

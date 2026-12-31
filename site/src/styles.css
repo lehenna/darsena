@@ -27,3 +27,5 @@ body { margin: 0; font-family: var(--sl-font); background: var(--sl-color-bg); c
 .sl-code-box pre { white-space: pre-wrap; word-break: break-word; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.hero-wave { width: 14rem; margin-top: .5rem; }
+.sl-section-title::after, .wrap h2::after { background: linear-gradient(90deg, var(--sl-color-accent), var(--d-wake)); }
