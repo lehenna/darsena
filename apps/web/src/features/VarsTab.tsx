@@ -1,5 +1,5 @@
 import type { ComponentDetail, EnvList, EnvVariable } from '@deploy/contracts';
-import { Badge, Button, CheckField, DataTable, Empty, Form, Loading, Modal, Muted, Notice, Row, SecretField, TextArea, TextField } from '@deploy/ui';
+import { Badge, Button, CheckField, DataTable, Empty, Form, IconButton, Loading, Modal, Muted, Notice, Row, SecretField, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -55,7 +55,7 @@ export function VarsTab({ component, environment, canEdit }: { component: Compon
                 canEdit ? (
                   <Row>
                     <Button onClick={() => setOpen(v)}>Editar</Button>
-                    <Button intent="danger" onClick={() => setRemoving(v.key)}>Borrar</Button>
+                    <IconButton icon="remove" intent="danger" label={`Borrar ${v.key}`} onClick={() => setRemoving(v.key)} />
                   </Row>
                 ) : null,
               ],

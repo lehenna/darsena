@@ -1,5 +1,5 @@
 import type { Member, Resource, ResourceKind, Resources as Found } from '@deploy/contracts';
-import { Button, Chip, DataTable, Empty, Form, Loading, Modal, Notice, PageHeader, Tabs, TextField } from '@deploy/ui';
+import { Button, Chip, DataTable, Empty, Form, IconButton, Loading, Modal, Notice, PageHeader, Tabs, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction, type PendingAction } from './ConfirmAction.tsx';
@@ -51,7 +51,7 @@ export function Resources({ me }: { me: Member }) {
               <code className="ui-wrap">{resource.name}</code>,
               state(resource),
               resource.users.join(', ') || resource.keptBy || '—',
-              canRemove && !resource.users.length && !resource.keptBy ? <Button intent="danger" onClick={() => askRemoval(resource)}>Borrar</Button> : null,
+              canRemove && !resource.users.length && !resource.keptBy ? <IconButton icon="remove" intent="danger" label={`Borrar ${resource.name}`} onClick={() => askRemoval(resource)} /> : null,
             ],
           }))} />
       )}

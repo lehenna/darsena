@@ -1,5 +1,5 @@
 import type { Domain, EnvironmentDef } from '@deploy/contracts';
-import { Button, Chip, CheckField, DataTable, Empty, Form, Loading, Modal, Muted, Notice, PageHeader, Row, SelectField, TextArea, TextField } from '@deploy/ui';
+import { Button, CheckField, Chip, DataTable, Empty, Form, IconButton, Loading, Modal, Muted, Notice, PageHeader, Row, SelectField, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -41,7 +41,7 @@ export function Domains() {
               d.certificate ? <Expiry date={d.certificate.expiresAt} /> : <Chip tone="ok">{TLS[d.tls]}</Chip>,
               <Row>
                 <Button onClick={() => { setTls(d.tls); setEditing(d); }}>Editar</Button>
-                <Button intent="danger" onClick={() => setRemoving(d)}>Borrar</Button>
+                <IconButton icon="remove" intent="danger" label={`Borrar ${d.name}`} onClick={() => setRemoving(d)} />
               </Row>,
             ],
           }))} />

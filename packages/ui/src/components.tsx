@@ -7,6 +7,7 @@ import {
   Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
 } from '@sillarui/react';
 import { apply, openDialog, read } from '@sillarui/core';
+import { Icon, Logo, type IconName } from './icons.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 /** Oscuro salvo que la persona haya elegido claro; la elección queda en una cookie. */
@@ -74,11 +75,11 @@ export const Loading = () => <Spinner label="Cargando" />;
 export const More = ({ summary, children }: { summary: string; children: ReactNode }) => <Collapsible summary={summary}>{children}</Collapsible>;
 
 export const Narrow = ({ children }: { children: ReactNode }) => (
-  <main className="ui-narrow"><Stack><div className="ui-end"><ThemeSwitch /></div>{children}</Stack></main>
+  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><ThemeSwitch /></div>{children}</Stack></main>
 );
 
 export function Shell({ brand, account, nav, children }: {
-  brand: string; account: ReactNode; nav: { label: string; current: boolean; onSelect: () => void }[]; children: ReactNode;
+  brand: string; account: ReactNode; nav: { label: string; icon: IconName; hue: string; current: boolean; onSelect: () => void }[]; children: ReactNode;
 }) {
   // En pantallas estrechas el menú es un cajón: se cierra al elegir.
   const select = (item: { onSelect: () => void }) => {
@@ -88,11 +89,13 @@ export function Shell({ brand, account, nav, children }: {
   return (
     <AppShell
       slots={{
-        header: <div className="ui-bar"><strong>{brand}</strong><div className="ui-actions"><ThemeSwitch />{account}</div></div>,
+        header: <div className="ui-bar"><strong className="ui-brand"><Logo />{brand}</strong><div className="ui-actions"><ThemeSwitch />{account}</div></div>,
         nav: (
           <Stack>
             {nav.map((item) => (
-              <Button key={item.label} intent={item.current ? 'primary' : 'quiet'} onClick={() => select(item)}>{item.label}</Button>
+              <Button key={item.label} intent={item.current ? 'primary' : 'quiet'} onClick={() => select(item)}>
+                <span className={`ui-nav-label ui-hue-${item.hue}`} {...(item.current && { 'aria-current': 'page' as const })}><Icon name={item.icon} />{item.label}</span>
+              </Button>
             ))}
           </Stack>
         ),
@@ -170,7 +173,7 @@ export function PageHeader({ title, subtitle, back, actions }: {
 }) {
   return (
     <header className="ui-header">
-      {back && <button type="button" className="ui-back" onClick={back.onClick}>← {back.label}</button>}
+      {back && <button type="button" className="ui-back" onClick={back.onClick}><Icon name="back" size={16} />{back.label}</button>}
       <div className="ui-bar">
         <div><Heading level={1}>{title}</Heading>{subtitle && <Muted>{subtitle}</Muted>}</div>
         {actions && <div className="ui-actions">{actions}</div>}

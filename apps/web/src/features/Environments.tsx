@@ -1,5 +1,5 @@
 import type { EnvironmentDef } from '@deploy/contracts';
-import { Badge, Button, CheckField, DataTable, Form, Loading, Modal, Notice, PageHeader, Row, SelectField, TextField } from '@deploy/ui';
+import { Badge, Button, CheckField, DataTable, Form, IconButton, Loading, Modal, Notice, PageHeader, Row, SelectField, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -35,7 +35,7 @@ export function Environments() {
               </Row>,
               <Row>
                 <Button onClick={() => setEditing(e)}>Editar</Button>
-                {data.length > 1 && <Button intent="danger" onClick={() => setRemoving(e)}>Borrar</Button>}
+                {data.length > 1 && <IconButton icon="remove" intent="danger" label={`Borrar ${e.name}`} onClick={() => setRemoving(e)} />}
               </Row>,
             ],
           }))} />

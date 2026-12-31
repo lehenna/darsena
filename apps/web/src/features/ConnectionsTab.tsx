@@ -1,5 +1,5 @@
 import type { ComponentDetail, Connection, Connections } from '@deploy/contracts';
-import { Button, Chip, DataTable, Empty, Form, Loading, Modal, More, Muted, Notice, Panel, SelectField, TextField } from '@deploy/ui';
+import { Button, Chip, DataTable, Empty, Form, IconButton, Loading, Modal, More, Muted, Notice, Panel, SelectField, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { BlobgateAdmin } from './BlobgateAdmin.tsx';
@@ -36,7 +36,7 @@ export function ConnectionsTab({ appId, components, environment, kind, canEdit }
             cells: [
               fromService ? `${c.app} · ${c.component}` : `${c.service} (${KIND_LABEL[c.kind]}) → ${c.component}`,
               <code>{c.variable}</code>, account(c),
-              canEdit ? <Button onClick={() => void act(() => api('DELETE', `/connections/${c.id}`))}>Desconectar</Button> : null,
+              canEdit ? <IconButton icon="disconnect" intent="danger" label={`Desconectar ${c.variable}`} onClick={() => void act(() => api('DELETE', `/connections/${c.id}`))} /> : null,
             ],
           }))} />
       )}

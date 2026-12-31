@@ -1,5 +1,5 @@
 import type { ApiScope, ApiToken } from '@deploy/contracts';
-import { Badge, Button, DataTable, Empty, Form, Loading, Modal, More, Muted, Notice, PageHeader, SelectField, TextField, type Tone } from '@deploy/ui';
+import { Badge, Button, DataTable, Empty, Form, IconButton, Loading, Modal, More, Muted, Notice, PageHeader, SelectField, TextField, type Tone } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -39,7 +39,7 @@ export function ApiTokens() {
               <Badge tone={SCOPES[token.scope].tone}>{SCOPES[token.scope].label}</Badge>,
               token.lastUsedAt ? date(token.lastUsedAt) : 'Nunca',
               token.expiresAt ? date(token.expiresAt) : 'No caduca',
-              <Button intent="danger" onClick={() => setRevoking(token)}>Revocar</Button>,
+              <IconButton icon="remove" intent="danger" label={`Revocar ${token.name}`} onClick={() => setRevoking(token)} />,
             ],
           }))} />
       )}
