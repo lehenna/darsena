@@ -5,7 +5,7 @@ import { secretBox, tokens } from '@deploy/adapter-crypto';
 import { sqliteStore } from '@deploy/adapter-db';
 import { connectionsFor, issueBootstrapToken, type Deps, type GitHubIdentity } from '@deploy/core';
 import { createApp } from '../src/app.ts';
-import { fakeInfra } from './fakes.ts';
+import { fakeInfra } from '@deploy/adapter-memory';
 import { loadConfig } from '../src/config.ts';
 
 const ORIGIN = 'http://panel.test';

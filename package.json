@@ -11,7 +11,7 @@
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json",
     "lint:ui": "node scripts/check-ui-boundary.ts",
-    "check": "pnpm typecheck && pnpm lint:ui && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint:ui && pnpm test && pnpm build && pnpm --filter @deploy/demo build"
   },
   "devDependencies": {
     "typescript": "^7.1.2",

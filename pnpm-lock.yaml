@@ -192,6 +192,40 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
+  apps/demo:
+    dependencies:
+      '@deploy/adapter-db':
+        specifier: workspace:*
+        version: link:../../packages/adapter-db
+      '@deploy/adapter-memory':
+        specifier: workspace:*
+        version: link:../../packages/adapter-memory
+      '@deploy/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@deploy/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      '@types/sql.js':
+        specifier: ^1.4.9
+        version: 1.16.1
+      '@vitejs/plugin-react':
+        specifier: ^6.4.0
+        version: 6.4.0(vite@8.4.6(@types/node@26.6.12))
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      sql.js:
+        specifier: ^1.14.0
+        version: 1.17.0
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)
+
   apps/server:
     dependencies:
       '@deploy/adapter-crypto':
@@ -221,6 +255,10 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@deploy/adapter-memory':
+        specifier: workspace:*
+        version: link:../../packages/adapter-memory
 
   apps/web:
     dependencies:
@@ -269,6 +307,12 @@ importers:
         version: link:../core
 
   packages/adapter-github:
+    dependencies:
+      '@deploy/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/adapter-memory:
     dependencies:
       '@deploy/core':
         specifier: workspace:*
@@ -442,6 +486,9 @@ packages:
   '@sillarui/tokens@1.5.0':
     resolution: {integrity: sha512-wYJBPKLmcSZVGY3Ffn+woLGeMwp1q4iwryRu+KL1HDSry2lHrqGqqAZGzTwTCvNgWaSmc/NmywQSIampgiW4FQ==}
 
+  '@types/emscripten@1.41.6':
+    resolution: {integrity: sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg==}
+
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
@@ -452,6 +499,9 @@ packages:
 
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
+
+  '@types/sql.js@1.16.1':
+    resolution: {integrity: sha512-HiSyYuJLkt+CINX+0wSLVgmwhLfwJQY8h9sxwJjb42E9/Vj1ssrdmn4BZRIqJEZPXWizy3YtUoiNsZysduBlzA==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -746,6 +796,9 @@ packages:
     resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
     engines: {node: '>=6.0.0'}
 
+  sql.js@1.17.0:
+    resolution: {integrity: sha512-HNdo5+2eSTEm7iLcfXUd2mjZX3Oe+5mJ0uDgIpirS7gSLHhZIw9kWDWxNcDVeFGEIBxJlkgo525g0CZJoH8GgA==}
+
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
@@ -884,6 +937,8 @@ snapshots:
 
   '@sillarui/tokens@1.5.0': {}
 
+  '@types/emscripten@1.41.6': {}
+
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
@@ -895,6 +950,11 @@ snapshots:
   '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
+
+  '@types/sql.js@1.16.1':
+    dependencies:
+      '@types/emscripten': 1.41.6
+      '@types/node': 26.6.12
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
@@ -1079,6 +1139,8 @@ snapshots:
   scheduler@0.28.0: {}
 
   source-map-js@1.3.0: {}
+
+  sql.js@1.17.0: {}
 
   tinyglobby@0.2.17:
     dependencies:
