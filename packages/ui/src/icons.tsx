@@ -28,4 +28,4 @@ export function IconButton({ icon, label, intent, onClick }: { icon: IconName; l
 }
 
 /** Una dársena: el muelle que abraza el agua y los contenedores que guarda. */
-export const Logo = () => <img className="ui-logo" src="/logo.svg" alt="" width={28} height={28} />;
+export const Logo = () => <img className="ui-logo" src="logo.svg" alt="" width={28} height={28} />;
