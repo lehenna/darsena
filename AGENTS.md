@@ -56,7 +56,8 @@ Follow the [Sillar UI rules](https://github.com/lehenna/sillarui/blob/main/docs/
 
 - Secrets are stored encrypted and never returned by the API.
 - The panel listens only on a Tailscale address.
-- Nothing destructive happens without an explicit confirmation, and volumes are never deleted.
+- Nothing destructive happens without an explicit confirmation.
+- Volumes are never deleted automatically. A person can delete one only if nothing uses or reserves it, as super_admin, typing its name; a token never can.
 
 ## Commits
 

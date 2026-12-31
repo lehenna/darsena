@@ -1,4 +1,4 @@
-import { DomainError, type BlobgateGateway } from '@deploy/core';
+import { DomainError, type BlobgateGateway, type Resources } from '@deploy/core';
 import { DEPLOYMENT_LABEL, type Builder, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
 
 /** Docker y registro en memoria; las pruebas mueven su estado. */
@@ -79,5 +79,16 @@ export function fakeInfra() {
       return reply(path.endsWith('/tokens') ? { token: 'bg_token-de-la-app' } : undefined);
     },
   };
-  return { blobgate, spaces, spaceUsers, cluster, placed, certificates, published, docker, registry, builder, builds, runner, tasks, services, state };
+  const volumes = [{ name: 'suelto', users: [] as string[] }, { name: 'ocupado', users: ['web'] }];
+  const networks = [{ id: 'n-proxy', name: 'proxy_net', users: [] as string[] }];
+  const drop = <T>(list: T[], match: (item: T) => boolean) => list.splice(list.findIndex(match), 1).length === 1;
+  const resources: Resources = {
+    volumes: async () => volumes,
+    createVolume: async (name) => void volumes.push({ name, users: [] }),
+    removeVolume: async (name) => drop(volumes, (v) => v.name === name),
+    networks: async () => networks,
+    createNetwork: async (name) => void networks.push({ id: `n-${name}`, name, users: [] }),
+    removeNetwork: async (id) => drop(networks, (n) => n.id === id),
+  };
+  return { resources, blobgate, spaces, spaceUsers, cluster, placed, certificates, published, docker, registry, builder, builds, runner, tasks, services, state };
 }

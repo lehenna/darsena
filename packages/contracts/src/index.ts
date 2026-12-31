@@ -229,6 +229,11 @@ export const connectSchema = z.object({
   variable: z.string().trim().max(64).regex(/^[A-Z_][A-Z0-9_]*$/, 'Nombre de variable no válido').optional(),
   bucketId: z.coerce.number().int().positive().optional(),
 });
+export const resourceKindSchema = z.enum(['volumes', 'networks', 'images']);
+export type ResourceKind = z.infer<typeof resourceKindSchema>;
+export const resourceNameSchema = z.object({ name: z.string().trim().min(1, 'Obligatorio').max(63) });
+export interface Resource { id: string; name: string; users: string[]; keptBy?: string }
+export type Resources = Record<ResourceKind, Resource[]>;
 export const blobgateAccessSchema = z.object({
   url: z.string().trim().max(300).regex(/^https?:\/\/[^\s?#]+$/, 'Escribe la dirección del panel de Blobgate, con http:// o https://'),
   token: z.string().trim().regex(/^bga_[\w-]{20,200}$/, 'Es un token de gestión: empieza por bga_'),

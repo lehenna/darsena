@@ -4,6 +4,7 @@ export * from './setup.ts';
 export * from './auth.ts';
 export * from './apiTokens.ts';
 export * from './blobgate.ts';
+export * from './resources.ts';
 export * from './members.ts';
 export * from './catalog.ts';
 export * from './deploy.ts';

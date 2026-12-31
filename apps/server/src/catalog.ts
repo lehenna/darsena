@@ -2,12 +2,12 @@ import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import {
   appSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
-  blobgateAccessSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
+  blobgateAccessSchema, resourceKindSchema, resourceNameSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
 } from '@deploy/contracts';
 import {
   addComponent, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
-  blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
+  createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
   updateConfig, updateRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
 } from '@deploy/core';
 
@@ -103,6 +103,15 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
   });
   api.delete('/apps/:id/:environment/blobgate', (c) => {
     removeBlobgateAccess(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')));
+    return c.body(null, 204);
+  });
+  api.get('/resources', async (c) => c.json(await listResources(deps, c.get('user'))));
+  api.post('/resources/:kind', async (c) => {
+    await createResource(deps, c.get('user'), resourceKindSchema.parse(c.req.param('kind')), (await body(c, resourceNameSchema)).name);
+    return c.body(null, 204);
+  });
+  api.delete('/resources/:kind/:id', async (c) => {
+    await removeResource(deps, c.get('user'), resourceKindSchema.parse(c.req.param('kind')), c.req.param('id'), c.req.query('confirm'));
     return c.body(null, 204);
   });
   api.get('/github/inspect', async (c) => c.json(await inspectRepo(deps, c.get('user'), c.req.query('repo') ?? '')));

@@ -1,4 +1,10 @@
+import type { LocalImage } from './domain.ts';
 import type { Deps } from './ports.ts';
+
+/** "used" son los ids y referencias que usa algún servicio o contenedor. */
+export const isImageUsed = (image: LocalImage, used: string[]) => used.includes(image.id) || image.refs.some((ref) => used.some((u) => (ref.includes('@')
+  ? u.endsWith(ref.slice(ref.indexOf('@')))
+  : u === ref || u.startsWith(`${ref}@`))));
 
 export const RETENTION_MS = 60 * 60_000;
 
@@ -21,10 +27,7 @@ export async function collectImages(deps: Deps, unusedSince: Map<string, number>
 
   for (const image of await docker.images()) {
     seen.add(image.id);
-    const inUse = used.includes(image.id) || image.refs.some((ref) => used.some((u) => (ref.includes('@')
-      ? u.endsWith(ref.slice(ref.indexOf('@')))
-      : u === ref || u.startsWith(`${ref}@`))));
-    if (!managed.has(image.repository) || inUse) {
+    if (!managed.has(image.repository) || isImageUsed(image, used)) {
       unusedSince.delete(image.id);
       continue;
     }

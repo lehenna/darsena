@@ -22,6 +22,8 @@ const read = async (req: IncomingMessage) => {
 const SAMPLE = ['INFO petición atendida', '{"level":"debug","msg":"conexión con la base abierta"}', '{"level":40,"msg":"consulta lenta: 1200 ms"}', 'ERROR no se pudo enviar el correo', 'GET /health 200'];
 const history = Array.from({ length: 1500 }, (_, i) => `${new Date(Date.now() - (1500 - i) * 1000).toISOString()} ${SAMPLE[i % 7] ?? 'GET /health 200'} (línea ${i + 1})`);
 
+const volumes = new Set(['copia-vieja', 'darsena_data']);
+const networks = new Set(['bridge', 'proxy_net', 'sin-usar']);
 createServer(async (req, res) => {
   const url = new URL(req.url!, 'http://localhost');
   const path = url.pathname;
@@ -43,7 +45,9 @@ createServer(async (req, res) => {
   if (path === '/containers/tarea/archive') return send(200, {});
 
   // Contenedores de un solo uso (crons y backups)
+  if (path === '/volumes/create') volumes.add(body.Name ?? 'tarea');
   if (path === '/volumes/create' || path === '/containers/create') return send(201, { Id: 'tarea' });
+  if (req.method === 'DELETE' && path.startsWith('/volumes/')) volumes.delete(decodeURIComponent(path.slice(9)));
   if (path.startsWith('/volumes/') || path === '/containers/tarea') return send(204);
   if (path === '/containers/tarea/start') return send(204);
   if (path === '/containers/tarea/wait') return send(200, { StatusCode: 0 });
@@ -69,7 +73,10 @@ createServer(async (req, res) => {
     if (one[2]) drained[body.Availability === 'drain' ? 'add' : 'delete'](one[1]!);
     return send(200, nodes().find((n) => n.ID === one[1]));
   }
-  if (path.startsWith('/networks/')) return send(200);
+  if (path === '/volumes') return send(200, { Volumes: [...volumes].map((Name) => ({ Name })) });
+  if (path === '/networks') return send(200, [...networks].map((Name) => ({ Id: Name, Name })));
+  if (path === '/networks/create') return send(201, { Id: (networks.add(body.Name), body.Name) });
+  if (path.startsWith('/networks/')) return send(req.method === 'DELETE' && !networks.delete(path.slice(10)) ? 404 : 200);
   if (path === '/services/create') {
     services.set(body.Name, { ID: body.Name, Version: { Index: 1 }, Spec: body });
     return send(201, { ID: body.Name });

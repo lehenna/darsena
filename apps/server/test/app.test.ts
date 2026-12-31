@@ -21,6 +21,7 @@ function harness() {
     runner: infra.runner,
     panelSnapshot: () => new Uint8Array([1]),
     blobgate: infra.blobgate,
+    resources: infra.resources,
     certificates: infra.certificates,
     store: sqliteStore(':memory:', secretBox(randomBytes(32))),
     tokens,
@@ -275,4 +276,23 @@ test('conectar una app a Blobgate crea su espacio y su token, y desconectar lo r
   assert.equal((await owner('DELETE', `/connections/${uses[0]!.id}`)).status, 204);
   assert.equal(infra.spaceUsers.length, 0);
   assert.equal(infra.spaces.length, 1, 'los archivos se quedan');
+});
+
+test('recursos: solo se borra lo que nadie usa, y un volumen escribiendo su nombre', async () => {
+  const { deps, browser, login } = harness();
+  const owner = browser();
+  await owner('POST', '/setup', form(issueBootstrapToken(deps)!));
+  await login(owner, 'ana');
+  const project = (await (await owner('POST', '/projects', { slug: 'acme', name: 'Acme' })).json()) as { id: string };
+  await owner('POST', `/projects/${project.id}/services`, { environment: 'quality', kind: 'redis', slug: 'cache', version: '7-alpine' });
+  const reserved = 'acme_cache_cache_quality_data';
+  await deps.resources.createVolume(reserved);
+
+  assert.equal((await owner('POST', '/resources/volumes', { name: 'nuevo' })).status, 204);
+  assert.equal((await owner('POST', '/resources/volumes', { name: 'darsena_x' })).status, 422);
+  assert.equal((await owner('DELETE', '/resources/volumes/suelto')).status, 422);
+  assert.equal((await owner('DELETE', '/resources/volumes/ocupado?confirm=ocupado')).status, 409);
+  assert.equal((await owner('DELETE', `/resources/volumes/${reserved}?confirm=${reserved}`)).status, 409);
+  assert.equal((await owner('DELETE', '/resources/networks/n-proxy')).status, 409);
+  assert.equal((await owner('DELETE', '/resources/volumes/suelto?confirm=suelto')).status, 204);
 });

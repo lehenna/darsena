@@ -208,7 +208,19 @@ export interface BlobgateGateway {
   call<T = unknown>(access: BlobgateAccess, method: string, path: string, body?: object): Promise<T>;
 }
 
+/** Volúmenes y redes de Docker, con quién los usa. */
+export interface Resources {
+  volumes(): Promise<{ name: string; users: string[] }[]>;
+  createVolume(name: string): Promise<void>;
+  /** false si Docker no lo permite porque está en uso. */
+  removeVolume(name: string): Promise<boolean>;
+  networks(): Promise<{ id: string; name: string; users: string[] }[]>;
+  createNetwork(name: string): Promise<void>;
+  removeNetwork(id: string): Promise<boolean>;
+}
+
 export interface Deps {
+  resources: Resources;
   blobgate: BlobgateGateway;
   certificates: Certificates;
   store: Store;

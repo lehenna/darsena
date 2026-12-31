@@ -58,6 +58,12 @@ const TOPICS = {
     body: ['Automático: para dominios que apuntan a la IP pública del servidor. Propio: pegas certificado y clave, por ejemplo un certificado de origen de Cloudflare (solo vale con su proxy activado).'],
     links: [LINKS.origin],
   },
+  resources: {
+    title: '¿Qué son y cuándo borrarlos?',
+    body: ['Volumen: donde una app guarda datos que sobreviven a sus reinicios. Red: por donde se hablan los contenedores. Imagen: el programa empaquetado que se ejecuta.',
+      'Solo se puede borrar lo que nadie usa ni tiene reservado. Las imágenes sin uso de tus apps se limpian solas. Un volumen creado aquí puede usarse desde la pestaña Configuración de una app.'],
+    links: [LINKS.swarm],
+  },
   nodes: {
     title: '¿Para qué sumar servidores?',
     body: ['Para repartir carga y que las apps sin datos sigan si uno cae. Las bases de datos se quedan en su servidor.',

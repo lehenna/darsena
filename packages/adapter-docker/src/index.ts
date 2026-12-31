@@ -5,6 +5,7 @@ import { traefikLabels } from './traefik.ts';
 
 export { dockerCliBuilder, type DockerCli } from './builder.ts';
 export { dockerRunner } from './runner.ts';
+export { dockerResources } from './resources.ts';
 export { demux, traefikLabels, type DockerTarget };
 
 /** Red compartida con Traefik y Blobgate. */

@@ -17,6 +17,8 @@ export function tokenRefusal(scope: ApiScope, method: string, path: string): str
   if (NEVER.some((r) => r.test(path)) || (!reading && NEVER_WRITE.some((r) => r.test(path)))) {
     return 'Esto solo lo puede hacer una persona con sesión, no un token.';
   }
+  // Borrar un volumen son datos perdidos: solo una persona.
+  if (method === 'DELETE' && path.startsWith('/resources/volumes/')) return 'Los volúmenes solo los borra una persona con sesión.';
   if (reading || scope === 'full') return undefined;
   if (scope === 'read') return 'Este token solo puede leer.';
   return DEPLOY.some((r) => r.test(path)) ? undefined : 'Este token solo puede leer y desplegar.';
