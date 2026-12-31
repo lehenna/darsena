@@ -2,6 +2,7 @@ import type { AppCard, EnvironmentDef, ProjectCard, ProjectDetail } from '@deplo
 import { Button, Cards, Empty, Loading, Notice, PageHeader, Tabs, Tag, Tile } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
+import { PLACES } from './glossary.ts';
 import { Add } from './Add.tsx';
 import { ConfirmAction } from './ConfirmAction.tsx';
 import { KIND_LABEL, StatusChips } from './status.tsx';
@@ -17,7 +18,7 @@ export function ProjectView({ id, canEdit, onBack, onOpen }: { id: string; canEd
 
   return (
     <>
-      <PageHeader title={project.data?.name ?? 'Proyecto'} back={{ label: 'Proyectos', onClick: onBack }}
+      <PageHeader title={project.data?.name ?? 'Proyecto'} back={{ label: `${PLACES.projects.name} · ${PLACES.projects.term}`, onClick: onBack }}
         actions={project.data && canEdit && (
           <>
             {project.data.apps.length === 0 && <Button intent="danger" onClick={() => setDeleting(true)}>Borrar proyecto</Button>}

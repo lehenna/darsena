@@ -2,6 +2,7 @@ import type { Project } from '@deploy/contracts';
 import { Button, CardButton, Cards, Empty, Form, Loading, Modal, Notice, PageHeader, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
+import { PLACES } from './glossary.ts';
 import { useLoad } from './useLoad.ts';
 
 export function Projects({ canEdit, onOpen }: { canEdit: boolean; onOpen: (id: string) => void }) {
@@ -10,7 +11,7 @@ export function Projects({ canEdit, onOpen }: { canEdit: boolean; onOpen: (id: s
   const create = canEdit && <Button intent="primary" onClick={() => setCreating(true)}>Nuevo proyecto</Button>;
   return (
     <>
-      <PageHeader title="Proyectos" actions={data?.length ? create : undefined} />
+      <PageHeader title={PLACES.projects.name} term={PLACES.projects.term} actions={data?.length ? create : undefined} />
       {error && <Notice tone="danger">{error}</Notice>}
       {!data ? <Loading /> : data.length === 0 ? (
         <Empty title={canEdit ? 'Todavía no hay proyectos' : 'No tienes acceso a ningún proyecto'}>

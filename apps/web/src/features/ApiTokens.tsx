@@ -3,6 +3,7 @@ import { Badge, Button, DataTable, Empty, Form, IconButton, Loading, Modal, More
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
+import { PLACES } from './glossary.ts';
 import { useLoad } from './useLoad.ts';
 
 const SCOPES: Record<ApiScope, { label: string; tone: Tone; can: string }> = {
@@ -27,7 +28,7 @@ export function ApiTokens() {
 
   return (
     <>
-      <PageHeader title="Tokens de API" subtitle="Para que otra aplicación consulte o maneje este panel."
+      <PageHeader title={PLACES.tokens.name} term={PLACES.tokens.term} subtitle="Para que otra aplicación consulte o maneje este panel."
         actions={<Button intent="primary" onClick={() => setCreating(true)}>Crear token</Button>} />
       {error && !creating && <Notice tone="danger">{error}</Notice>}
       {!data ? <Loading /> : data.length === 0 ? <Empty title="Todavía no tienes tokens" /> : (
