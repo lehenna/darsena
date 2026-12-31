@@ -7,7 +7,7 @@ import {
   Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
 } from '@sillarui/react';
 import { apply, openDialog, read } from '@sillarui/core';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 /** Oscuro salvo que la persona haya elegido claro; la elección queda en una cookie. */
 export function initTheme() {
@@ -252,18 +252,29 @@ export const Help = ({ title, children, links }: { title: string; children: Reac
   </details>
 );
 
-export interface LogLine { id: number; time: string; level: string; text: string }
-/** Registro coloreado por nivel; sigue el final mientras nadie suba a leer. */
-export function LogView({ lines }: { lines: LogLine[] }) {
+export interface LogLine { id: string; time: string; level: string; text: string }
+/** Registro coloreado por nivel. Sigue el final mientras nadie suba; al llegar arriba pide lo anterior. */
+export function LogView({ lines, onOlder, loadingOlder }: { lines: LogLine[]; onOlder?: () => void; loadingOlder?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  useEffect(() => {
-    if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight;
+  const before = useRef({ first: '', height: 0 });
+  useLayoutEffect(() => {
+    const b = box.current!;
+    const first = lines[0]?.id ?? '';
+    // Si se añadió algo por arriba, la persona se queda en la línea que estaba leyendo.
+    if (atEnd.current) b.scrollTop = b.scrollHeight;
+    else if (first !== before.current.first) b.scrollTop += b.scrollHeight - before.current.height;
+    before.current = { first, height: b.scrollHeight };
   }, [lines]);
   return (
-    <div ref={box} className="ui-log ui-logview" tabIndex={0} role="log" aria-label="Registro del servicio"
-      onScroll={() => { const b = box.current!; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}>
-      {lines.length === 0 ? 'Nada que mostrar.' : lines.map((line) => (
+    <div ref={box} className="ui-log ui-logview" tabIndex={0} role="log" aria-label="Registro"
+      onScroll={() => {
+        const b = box.current!;
+        atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40;
+        if (b.scrollTop < 40 && !loadingOlder) onOlder?.();
+      }}>
+      {onOlder && <button type="button" className="ui-toggle ui-older" disabled={loadingOlder} onClick={onOlder}>{loadingOlder ? 'Cargando…' : 'Cargar anteriores'}</button>}
+      {lines.length === 0 ? <div>Nada que mostrar.</div> : lines.map((line) => (
         <div key={line.id} className={`ui-line ui-line-${line.level}`}>
           <time>{line.time}</time><b>{line.level === 'other' ? '' : line.level}</b><span>{line.text}</span>
         </div>

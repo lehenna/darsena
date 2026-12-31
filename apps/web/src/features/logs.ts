@@ -15,15 +15,30 @@ export function levelOf(text: string): Level {
     ?? text.match(/\[(fatal|error|warn|warning|info|debug|trace)\]/i)?.[1]
     ?? text.match(/\b(FATAL|PANIC|ERROR|ERR|WARN|WARNING|INFO|LOG|NOTICE|DEBUG|TRACE)\b/)?.[1]
     ?? (/^\s*(\w*Error:|at )/.test(text) ? 'error' : undefined);
-  return (found && NAMES[found.toLowerCase()]) || 'other';
+  if (found) return NAMES[found.toLowerCase()] ?? 'other';
+  // Los pasos que anota el panel.
+  return text.startsWith('==>') ? 'info' : 'other';
 }
+
+const STAMP = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\s+(?:\S+@\S+\s+\|\s+)?(.*)$/;
 
 /** Separa la hora que añade Docker y quita los colores de terminal. */
 export function parseLog(log: string) {
-  return log.split('\n').filter(Boolean).map((raw, id) => {
+  const seen = new Map<string, number>();
+  return log.split('\n').filter(Boolean).map((raw) => {
     const clean = raw.replace(/\u001b\[[0-9;]*m/g, '');
-    const [, stamp, rest] = clean.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\s+(?:\S+@\S+\s+\|\s+)?(.*)$/) ?? [];
+    const [, stamp, rest] = clean.match(STAMP) ?? [];
     const text = rest ?? clean;
-    return { id, time: stamp ? new Date(stamp).toLocaleTimeString([], { hour12: false }) : '', level: levelOf(text), text };
+    // El identificador no depende de la posición: cargar lo anterior no mueve las líneas ya pintadas.
+    const times = seen.get(clean) ?? 0;
+    seen.set(clean, times + 1);
+    return { id: `${clean}#${times}`, time: stamp ? new Date(stamp).toLocaleTimeString([], { hour12: false }) : '', level: levelOf(text), text };
   });
 }
+
+/** Une dos tramos del mismo registro sin repetir líneas y en orden de hora. */
+export function mergeLogs(current: string, incoming: string) {
+  const lines = new Set([...current.split('\n'), ...incoming.split('\n')].filter(Boolean));
+  return [...lines].sort((a, b) => (a.match(STAMP)?.[1] ?? '').localeCompare(b.match(STAMP)?.[1] ?? '')).join('\n');
+}
+export const lastStamp = (log: string) => log.slice(log.lastIndexOf('\n') + 1).match(STAMP)?.[1];

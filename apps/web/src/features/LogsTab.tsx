@@ -3,7 +3,7 @@ import { Chip, Empty, Loading, LogView, Row, SearchField, Toggle } from '@deploy
 import { useMemo, useState } from 'react';
 import { Topic } from './help.tsx';
 import { parseLog, type Level } from './logs.ts';
-import { useLoad } from './useLoad.ts';
+import { useServiceLog } from './useServiceLog.ts';
 
 const LEVELS: [Level, string][] = [['error', 'Errores'], ['warn', 'Avisos'], ['info', 'Info'], ['debug', 'Depuración'], ['other', 'Otros']];
 
@@ -11,11 +11,11 @@ export function LogsTab({ appId, component, environment }: { appId: string; comp
   const [live, setLive] = useState(true);
   const [hidden, setHidden] = useState<Level[]>([]);
   const [search, setSearch] = useState('');
-  const { data, error } = useLoad<{ log: string }>(`/apps/${appId}/${environment}/logs/${component.id}`, live ? 2000 : undefined);
-  const lines = useMemo(() => parseLog(data?.log ?? ''), [data?.log]);
-  if (!data) return error ? <Empty title={error} /> : <Loading />;
+  const { log, error, loading, older } = useServiceLog(`/apps/${appId}/${environment}/logs/${component.id}`, live);
+  const lines = useMemo(() => parseLog(log ?? ''), [log]);
+  const shown = useMemo(() => lines.filter((l) => !hidden.includes(l.level) && l.text.toLowerCase().includes(search.toLowerCase())), [lines, hidden, search]);
+  if (log === undefined) return error ? <Empty title={error} /> : <Loading />;
 
-  const shown = lines.filter((l) => !hidden.includes(l.level) && l.text.toLowerCase().includes(search.toLowerCase()));
   return (
     <>
       <Topic id="logs" />
@@ -30,7 +30,8 @@ export function LogsTab({ appId, component, environment }: { appId: string; comp
         ))}
         <SearchField label="Buscar" value={search} onChange={setSearch} />
       </Row>
-      <LogView lines={shown} />
+      <LogView lines={shown} onOlder={older} loadingOlder={loading} />
+      <p className="ui-note">{lines.length} líneas cargadas{older ? '. Sube para ver las anteriores.' : ': es todo lo que Docker conserva.'}</p>
     </>
   );
 }

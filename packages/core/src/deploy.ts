@@ -6,7 +6,7 @@ import type { BuildRequest, Deps } from './ports.ts';
 
 const TIMEOUT_MS = 10 * 60_000;
 const MAX_FAILURES = 3;
-const LOG_LIMIT = 40_000;
+const LOG_LIMIT = 500_000;
 export const DEPLOYMENT_LABEL = 'darsena.deployment';
 
 export function githubApp({ store }: Deps) {
@@ -123,6 +123,34 @@ function imageTag(deps: Deps, app: App, component: Component, environment: Envir
   return `${release.replace(/[^\w.-]/g, '-').slice(0, 80)}-${environment}-${hash}`;
 }
 
+/** Una línea con hora por paso; lo que ya es secreto llega tapado. */
+function record({ store, now }: Deps, id: string, text: string) {
+  const stamped = text.split('\n').filter(Boolean).map((line) => `${now().toISOString()} ${line}\n`).join('');
+  store.setDeploymentLog(id, (store.deploymentLog(id) + stamped).slice(-LOG_LIMIT));
+}
+
+/** Junta la salida del build en líneas enteras y la guarda como mucho dos veces por segundo. */
+function recorder(deps: Deps, id: string, secrets: () => string[]) {
+  let partial = '';
+  let waiting = '';
+  let saved = 0;
+  const flush = () => {
+    if (waiting) record(deps, id, waiting);
+    waiting = '';
+    saved = Date.now();
+  };
+  const write = (text: string) => {
+    const lines = (partial + text).split(/\r?\n/);
+    partial = lines.pop()!;
+    for (let line of lines) {
+      for (const secret of secrets()) line = line.replaceAll(secret, '***');
+      waiting += `${line}\n`;
+    }
+    if (Date.now() - saved > 500) flush();
+  };
+  return { write, flush };
+}
+
 /** Actualiza el estado de un despliegue en curso mirando lo que hace Docker. */
 export async function refresh(deps: Deps, deployment: Deployment): Promise<Deployment> {
   if (deployment.status !== 'running') return deployment;
@@ -143,7 +171,24 @@ export async function refresh(deps: Deps, deployment: Deployment): Promise<Deplo
     status = 'failed';
     message = 'No terminó en 10 minutos.';
   }
+  const progress = deployment.services.map((s, i) => `==> ${s.component}: ${statuses[i]!.current}/${s.replicas} réplicas nuevas en marcha`);
+  const known = store.deploymentLog(deployment.id);
+  for (const line of progress) {
+    // Solo cuando cambia respecto a lo último que se anotó de ese componente.
+    const prefix = line.slice(0, line.indexOf(':') + 1);
+    const last = known.split('\n').findLast((l) => l.includes(prefix));
+    if (!last?.endsWith(line)) record(deps, deployment.id, line);
+  }
   if (!status) return deployment;
+  if (status === 'succeeded') record(deps, deployment.id, '==> Despliegue correcto.');
+  else {
+    record(deps, deployment.id, `ERROR ${message}`);
+    // Lo que escribió cada servicio suele explicar el fallo.
+    for (const service of deployment.services) {
+      const output = await docker.logs(service.name, { lines: 30 }).catch(() => '');
+      if (output) record(deps, deployment.id, `==> Últimas líneas de ${service.component}:\n${output.replace(/^\S+Z /gm, '')}`);
+    }
+  }
   const next = { ...deployment, status, message, finishedAt: now().toISOString() };
   store.saveDeployment(next);
   return next;
@@ -166,11 +211,14 @@ async function apply(deps: Deps, deployment: Deployment) {
     const others = users.filter((user) => user !== name);
     if (others.length) throw new DomainError('conflict', `El volumen "${volume.name}" lo usa ${others.join(', ')}. Detén ese servicio antes.`);
   }
+  record(deps, deployment.id, `==> Preparando la red ${deployment.services[0]!.network.name}`);
   await deps.docker.ensureNetwork(deployment.services[0]!.network.name);
   for (const service of deployment.services) {
+    record(deps, deployment.id, `==> Aplicando ${service.component}: ${service.image.split('@')[0]}`);
     for (const network of service.networks ?? []) await deps.docker.ensureNetwork(network.name);
     await deps.docker.apply(service, auth);
   }
+  record(deps, deployment.id, '==> Docker está descargando la imagen y arrancando las réplicas.');
 }
 
 const failure = (error: unknown) => (error instanceof DomainError ? error.message : 'Docker rechazó el despliegue.');
@@ -182,19 +230,16 @@ async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, b
   const { store, builder, registry, github, now } = deps;
   const { appId, privateKey } = githubApp(deps);
   const auth = registryAuth(deps)!;
-  let log = '';
   let secrets = [auth.password];
-  const onLog = (text: string) => {
-    for (const secret of secrets) text = text.replaceAll(secret, '***');
-    log = (log + text).slice(-LOG_LIMIT);
-    store.setDeploymentLog(deployment.id, log);
-  };
+  const { write: onLog, flush } = recorder(deps, deployment.id, () => secrets);
   try {
     for (const { componentIds, request } of builds) {
       const gitToken = await github.cloneToken(appId, privateKey, repo);
       secrets = [auth.password, gitToken];
-      onLog(`Construyendo ${request.image}:${request.tag}\n`);
+      onLog(`==> Construyendo ${request.image}:${request.tag}\n`);
       await builder.build({ ...request, gitToken, auth, onLog });
+      onLog(`\n==> Imagen publicada: ${request.image}:${request.tag}\n`);
+      flush();
       const digest = await registry.digest(request.image, request.tag, auth);
       if (!digest) throw new DomainError('image_missing', 'El build terminó pero la imagen no aparece en GHCR.');
       for (const service of deployment.services.filter((s) => componentIds.includes(s.componentId))) {
@@ -203,9 +248,11 @@ async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, b
     }
     const running: Deployment = { ...deployment, status: 'running', createdAt: now().toISOString() };
     store.saveDeployment(running);
+    flush();
     await apply(deps, running);
   } catch (error) {
-    onLog(`${error instanceof Error ? error.message : 'Error'}\n`);
+    onLog(`\nERROR ${error instanceof Error ? error.message : 'El build falló.'}\n`);
+    flush();
     store.saveDeployment({ ...deployment, status: 'failed', message: error instanceof DomainError ? error.message : 'El build falló. Revisa el registro.', finishedAt: now().toISOString() });
   }
 }
@@ -240,6 +287,7 @@ async function launch(deps: Deps, actor: User, draft: Draft, repo: string, build
     try {
       await apply(deps, deployment);
     } catch (error) {
+      record(deps, id, `ERROR ${failure(error)}`);
       store.saveDeployment({ ...deployment, status: 'failed', message: failure(error), finishedAt: now().toISOString() });
       throw error;
     }
@@ -308,11 +356,13 @@ export async function environmentState(deps: Deps, actor: User, appId: string, e
   };
 }
 
-export function buildLog(deps: Deps, actor: User, deploymentId: string) {
+export async function deploymentLog(deps: Deps, actor: User, deploymentId: string) {
   const deployment = deps.store.deployment(deploymentId);
   if (!deployment) throw new DomainError('not_found', 'El despliegue no existe.');
   requireApp(deps, actor, deployment.appId, 'deployer');
-  return deps.store.deploymentLog(deploymentId);
+  // Mirar el registro también avanza el estado: así los pasos salen en vivo.
+  const { status } = await refresh(deps, deployment);
+  return { log: deps.store.deploymentLog(deploymentId), status };
 }
 
 function deployedService(deps: Deps, appId: string, environment: Environment, componentId: string) {
@@ -322,9 +372,12 @@ function deployedService(deps: Deps, appId: string, environment: Environment, co
   return service;
 }
 
-export async function serviceLogs(deps: Deps, actor: User, appId: string, environment: Environment, componentId: string) {
+const MAX_LINES = 100_000;
+export async function serviceLogs(deps: Deps, actor: User, appId: string, environment: Environment, componentId: string, range: { lines?: number; since?: string } = {}) {
   requireApp(deps, actor, appId, 'deployer');
-  return deps.docker.logs(deployedService(deps, appId, environment, componentId).name, 300);
+  const { name } = deployedService(deps, appId, environment, componentId);
+  if (range.since && !Number.isNaN(Date.parse(range.since))) return deps.docker.logs(name, { since: range.since });
+  return deps.docker.logs(name, { lines: Math.min(Math.max(Math.trunc(range.lines || 300), 1), MAX_LINES) });
 }
 
 export async function restartComponent(deps: Deps, actor: User, appId: string, environment: Environment, componentId: string, confirm?: string) {

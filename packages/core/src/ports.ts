@@ -77,7 +77,8 @@ export interface Orchestrator {
   sweep(repositories: string[]): Promise<void>;
   status(name: string, deploymentId: string): Promise<ServiceStatus>;
   restart(name: string): Promise<void>;
-  logs(name: string, lines: number): Promise<string>;
+  /** Las últimas "lines" líneas, o las escritas desde "since" (ISO). */
+  logs(name: string, range: { lines?: number; since?: string }): Promise<string>;
   /** Detiene los servicios que creó el panel con esa etiqueta. Los volúmenes se conservan. */
   removeServices(label: { app: string } | { environment: string }): Promise<void>;
   images(): Promise<LocalImage[]>;

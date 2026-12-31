@@ -18,6 +18,10 @@ const read = async (req: IncomingMessage) => {
   return text ? JSON.parse(text) : undefined;
 };
 
+// Un registro largo y fijo, para probar que al subir se cargan las líneas anteriores.
+const SAMPLE = ['INFO petición atendida', '{"level":"debug","msg":"conexión con la base abierta"}', '{"level":40,"msg":"consulta lenta: 1200 ms"}', 'ERROR no se pudo enviar el correo', 'GET /health 200'];
+const history = Array.from({ length: 1500 }, (_, i) => `${new Date(Date.now() - (1500 - i) * 1000).toISOString()} ${SAMPLE[i % 7] ?? 'GET /health 200'} (línea ${i + 1})`);
+
 createServer(async (req, res) => {
   const url = new URL(req.url!, 'http://localhost');
   const path = url.pathname;
@@ -45,15 +49,10 @@ createServer(async (req, res) => {
   if (path === '/containers/tarea/wait') return send(200, { StatusCode: 0 });
   if (path === '/containers/tarea/logs') return res.writeHead(200).end(frame('salida simulada\nbytes=1048576\n'));
   if (path.endsWith('/logs')) {
-    const at = (s: number) => new Date(Date.now() - s * 1000).toISOString();
-    return res.writeHead(200).end(frame([
-      `${at(40)} INFO servicio simulado escuchando en el puerto 3000`,
-      `${at(31)} {"level":"debug","msg":"conexión con la base abierta"}`,
-      `${at(20)} {"level":40,"msg":"consulta lenta: 1200 ms"}`,
-      `${at(9)} ERROR no se pudo enviar el correo: tiempo de espera agotado`,
-      `${at(8)}     at enviar (mail.ts:42)`,
-      `${at(2)} GET /health 200`, '',
-    ].join('\n')));
+    const since = Number(url.searchParams.get('since') ?? 0) * 1000;
+    const tail = Number(url.searchParams.get('tail') ?? 0);
+    const lines = history.filter((line) => Date.parse(line.split(' ')[0]!) >= since);
+    return res.writeHead(200).end(frame(`${(tail ? lines.slice(-tail) : lines).join('\n')}\n`));
   }
 
   // Docker: dos servidores para ver la pantalla de Servidores.

@@ -50,7 +50,7 @@ const TOPICS = {
   logs: {
     title: '¿Cómo leo los logs?',
     body: ['Es lo que el servicio va escribiendo. Empieza por las líneas rojas (errores) y mira lo que pasó justo antes.',
-      'Los botones de nivel filtran; la búsqueda mira el texto. Se actualiza cada 2 segundos y muestra las últimas 300 líneas.'],
+      'Los botones de nivel filtran y la búsqueda mira el texto de lo cargado. Se actualiza cada 2 segundos; al subir se cargan las líneas anteriores.'],
     links: [],
   },
   domains: {

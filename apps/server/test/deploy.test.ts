@@ -8,7 +8,7 @@ import { secretBox, tokens } from '@deploy/adapter-crypto';
 import { sqliteStore } from '@deploy/adapter-db';
 import { demux, serviceBody } from '../../../packages/adapter-docker/src/index.ts';
 import {
-  collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
+  collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, deploymentLog, serviceLogs, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
   tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
 } from '@deploy/core';
 import { fakeInfra } from './fakes.ts';
@@ -309,4 +309,23 @@ test('las conexiones crean un usuario por app, ponen la red del servicio y prote
   disconnect(deps, admin, view.usedBy[0]!.id);
   assert.equal((await environmentState(deps, admin, app.id, 'quality')).components[0]!.pending, true);
   assert.throws(() => createService(deps, admin, app.projectId, { kind: 'redis', slug: 'r', version: '7-alpine', environment: 'quality', volumeName: 'viejo' }), /contraseña/);
+});
+
+test('cada despliegue anota sus pasos y los logs se piden por cantidad o desde una hora', async () => {
+  const { deps, infra, admin, app, component } = setup();
+  const { id, done } = await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
+  await done;
+  const { log, status } = await deploymentLog(deps, admin, id);
+  assert.equal(status, 'succeeded');
+  assert.match(log, /==> Preparando la red/);
+  assert.match(log, /réplicas nuevas en marcha/);
+  assert.match(log, /==> Despliegue correcto/);
+  assert.equal((await deploymentLog(deps, admin, id)).log, log);
+
+  const ranges: object[] = [];
+  infra.docker.logs = async (_name, range) => (ranges.push(range), '');
+  await serviceLogs(deps, admin, app.id, 'quality', component.id);
+  await serviceLogs(deps, admin, app.id, 'quality', component.id, { lines: 9e9 });
+  await serviceLogs(deps, admin, app.id, 'quality', component.id, { since: '2026-12-31T10:00:00.000Z' });
+  assert.deepEqual(ranges, [{ lines: 300 }, { lines: 100_000 }, { since: '2026-12-31T10:00:00.000Z' }]);
 });

@@ -5,7 +5,7 @@ import {
   envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
 } from '@deploy/contracts';
 import {
-  addComponent, buildLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
+  addComponent, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
   joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
   updateConfig, updateRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
@@ -116,7 +116,7 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
   api.get('/apps/:id/:environment/state', async (c) =>
     c.json(await environmentState(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
   api.get('/apps/:id/:environment/logs/:componentId', async (c) =>
-    c.json({ log: await serviceLogs(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), c.req.param('componentId')) }));
+    c.json({ log: await serviceLogs(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), c.req.param('componentId'), { lines: Number(c.req.query('lines')), since: c.req.query('since') }) }));
   api.post('/apps/:id/:environment/deployments', async (c) => {
     const { id } = await deploy(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), await body(c, deploySchema));
     return c.json({ id }, 202);
@@ -126,7 +126,7 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
     await restartComponent(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), componentId, confirm);
     return c.body(null, 204);
   });
-  api.get('/deployments/:id/log', (c) => c.json({ log: buildLog(deps, c.get('user'), c.req.param('id')) }));
+  api.get('/deployments/:id/log', async (c) => c.json(await deploymentLog(deps, c.get('user'), c.req.param('id'))));
   api.post('/deployments/:id/rollback', async (c) => {
     const { confirm } = await body(c, confirmSchema);
     const { id } = await rollback(deps, c.get('user'), c.req.param('id'), confirm);

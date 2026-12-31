@@ -244,8 +244,9 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
       await ok('POST', `/services/${current.ID}/update?version=${current.Version.Index}&registryAuthFrom=spec`, spec);
     },
 
-    async logs(name, lines) {
-      const response = await raw('GET', `/services/${encodeURIComponent(name)}/logs?stdout=1&stderr=1&timestamps=1&tail=${lines}`);
+    async logs(name, { lines, since }) {
+      const range = since ? `since=${Math.floor(Date.parse(since) / 1000)}` : `tail=${lines}`;
+      const response = await raw('GET', `/services/${encodeURIComponent(name)}/logs?stdout=1&stderr=1&timestamps=1&${range}`);
       if (response.status >= 300) throw new DomainError('docker_error', 'Docker no pudo leer los logs del servicio.');
       return demux(response.data);
     },

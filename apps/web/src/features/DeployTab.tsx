@@ -1,8 +1,9 @@
 import type { AppDetail, DeploymentStatus, EnvironmentDef, EnvironmentState, Release } from '@deploy/contracts';
-import { Badge, Button, DataTable, Empty, Form, Loading, Log, Modal, More, Muted, Notice, Panel, Row, SelectField } from '@deploy/ui';
+import { Badge, Button, DataTable, Empty, Form, Loading, Modal, More, Muted, Notice, Panel, Row, SelectField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction, type PendingAction } from './ConfirmAction.tsx';
+import { DeployLog } from './DeployLog.tsx';
 import { useLoad } from './useLoad.ts';
 
 const STATUS = {
@@ -25,11 +26,6 @@ function ReleaseForm({ appId, onPick }: { appId: string; onPick: (tag: string) =
       <div><Button intent="primary" submit>Continuar</Button></div>
     </Form>
   );
-}
-
-function BuildLog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { data } = useLoad<{ log: string }>(`/deployments/${id}/log`, 3000);
-  return <Modal title="Registro del build" onClose={onClose}>{data ? <Log text={data.log} /> : <Loading />}</Modal>;
 }
 
 export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
@@ -70,7 +66,9 @@ export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
           </div>
           {latest.message && <Notice tone="danger">{latest.message}</Notice>}
           {data.components.some((c) => c.pending) && <Notice tone="warning">Hay cambios sin aplicar. Vuelve a desplegar para aplicarlos.</Notice>}
-          {canReadLog && app.components.some((c) => c.source === 'build') && <div><Button onClick={() => setLogOf(latest.id)}>Ver registro del build</Button></div>}
+          {canReadLog && (latest.status === 'building' || latest.status === 'running'
+            ? <DeployLog key={latest.id} id={latest.id} />
+            : <div><Button onClick={() => setLogOf(latest.id)}>Ver los pasos</Button></div>)}
           <DataTable caption="Servicios" columns={['Componente', 'Réplicas', '']}
             rows={data.components.map((c) => ({
               id: c.componentId,
@@ -84,13 +82,14 @@ export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
               ],
             }))} />
           <More summary="Historial y rollback">
-            <DataTable caption="Historial" columns={['Release', 'Estado', 'Quién y cuándo', '']}
+            <DataTable caption="Historial" columns={['Release', 'Estado', 'Quién y cuándo', '', '']}
               rows={data.deployments.map((d) => ({
                 id: d.id,
                 cells: [
                   d.rollbackOf ? `${d.releaseTag} (rollback)` : d.releaseTag,
                   <Badge tone={STATUS[d.status][1]}>{STATUS[d.status][0]}</Badge>,
                   `${d.createdBy} · ${new Date(d.createdAt).toLocaleString()}`,
+                  canReadLog ? <Button onClick={() => setLogOf(d.id)}>Pasos</Button> : null,
                   canDeploy && d.status === 'succeeded' ? (
                     <Button onClick={() => ask(`Volver a ${d.releaseTag}`, 'Volver',
                       (confirm) => api('POST', `/deployments/${d.id}/rollback`, { confirm }))}>Volver a esta</Button>
@@ -106,7 +105,7 @@ export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
         </Modal>
       )}
       {pending && <ConfirmAction action={pending} onClose={() => setPending(undefined)} />}
-      {logOf && <BuildLog id={logOf} onClose={() => setLogOf(undefined)} />}
+      {logOf && <Modal title="Pasos del despliegue" onClose={() => setLogOf(undefined)}><DeployLog id={logOf} /></Modal>}
     </>
   );
 }
