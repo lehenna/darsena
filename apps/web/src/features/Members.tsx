@@ -55,6 +55,21 @@ export function Members({ me }: { me: Member }) {
     return names.length ? names.join(', ') : <Badge tone="warning">Sin acceso</Badge>;
   };
 
+  const appAccess = (list: { id: string; name: string }[]) => {
+    if (isAdmin(role)) return (
+      <Muted>Los administradores ven todas las apps.</Muted>
+    );
+    if (list.length === 0) return (
+      <Muted>Todavía no hay apps que asignar.</Muted>
+    );
+    return (
+      <>
+        <strong>Apps a las que tiene acceso</strong>
+        {list.map((a) => <CheckField key={a.id} name={`app:${a.id}`} label={a.name} defaultChecked={current?.apps?.includes(a.id)} />)}
+      </>
+    );
+  };
+
   return (
     <>
       <PageHeader title={PLACES.members.name} term={PLACES.members.term} subtitle="Solo entran las cuentas de GitHub de esta lista."
@@ -79,12 +94,7 @@ export function Members({ me }: { me: Member }) {
             {!current && <TextField name="login" label="Usuario de GitHub" required />}
             <SelectField name="role" label="Rol" defaultValue={current?.role ?? 'deployer'} onChange={(value) => setRole(value as Role)}
               options={assignable.map((value) => ({ value, label: LABELS[value] }))} />
-            {isAdmin(role) ? <Muted>Los administradores ven todas las apps.</Muted> : apps.data.length === 0 ? <Muted>Todavía no hay apps que asignar.</Muted> : (
-              <>
-                <strong>Apps a las que tiene acceso</strong>
-                {apps.data.map((a) => <CheckField key={a.id} name={`app:${a.id}`} label={a.name} defaultChecked={current?.apps?.includes(a.id)} />)}
-              </>
-            )}
+            {appAccess(apps.data)}
             <div><Button intent="primary" submit>Guardar</Button></div>
           </Form>
           {current && current.id !== me.id && (

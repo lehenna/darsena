@@ -33,7 +33,7 @@ export function ConfigTab({ app, component, environment, canEdit, phrase, act, o
   const chosen = picked ?? config.node ?? '';
 
   async function publish({ base, sub, aliases, volumeName, replicas, tailnetOnly, node, failover }: Record<string, string>) {
-    const domain = base ? (sub ? `${sub}.${base}` : base) : undefined;
+    const domain = base ? [sub, base].filter(Boolean).join('.') : undefined;
     setSaved(await act(() => api('PUT', `/components/${component.id}/${environment}/config`, {
       domain, replicas, tailnetOnly: tailnetOnly === 'on', node: node || undefined,
       // Sin la casilla a la vista se conserva lo guardado.

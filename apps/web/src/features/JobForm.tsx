@@ -17,16 +17,24 @@ export function JobForm({ job, onSave }: { job?: Job; onSave: (input: JobInput) 
 
   function submit(v: Record<string, string>) {
     const schedule = kind === 'every' ? { kind, amount: v.every!, unit: v.everyUnit! } : { kind, time: v.time! };
-    const built = type === 'http' ? { type, method: v.method!, url: v.url! }
-      : type === 'command' ? { type, command: v.command! }
-      : {
-        type, preset, command: preset === 'custom' ? v.command : undefined,
-        restoreCommand: preset === 'custom' ? v.restoreCommand || undefined : undefined,
-        s3: { url: v.s3Url!, app: v.s3App!, token: v.s3Token || undefined, prefix: v.s3Prefix ?? '' },
-        retention: retention === 'for' ? { kind: retention, amount: v.keep!, unit: v.keepUnit! }
-          : retention === 'until' ? { kind: retention, date: v.until! } : { kind: retention },
-      };
-    onSave({ name: v.name!, enabled: v.enabled === 'on', schedule, task: built } as JobInput);
+    onSave({ name: v.name!, enabled: v.enabled === 'on', schedule, task: taskFrom(v) } as JobInput);
+  }
+
+  function taskFrom(v: Record<string, string>) {
+    if (type === 'http') return { type, method: v.method!, url: v.url! };
+    if (type === 'command') return { type, command: v.command! };
+    return {
+      type, preset, command: preset === 'custom' ? v.command : undefined,
+      restoreCommand: preset === 'custom' ? v.restoreCommand || undefined : undefined,
+      s3: { url: v.s3Url!, app: v.s3App!, token: v.s3Token || undefined, prefix: v.s3Prefix ?? '' },
+      retention: kept(v),
+    };
+  }
+
+  function kept(v: Record<string, string>) {
+    if (retention === 'for') return { kind: retention, amount: v.keep!, unit: v.keepUnit! };
+    return retention === 'until' ? { kind: retention, date: v.until! } : { kind: retention };
+
   }
 
   return (

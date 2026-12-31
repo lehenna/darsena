@@ -61,38 +61,43 @@ export function Add({ projectId, onClose, onCreated }: { projectId?: string; onC
   const chosen = project ?? projects.data?.[0]?.id;
 
   if (what === 'service') return <NewService projectId={chosen!} onClose={onClose} onCreated={(app) => onCreated(chosen!, app)} />;
+  const content = () => {
+    if (!projects.data) return <Loading />;
+    if (projects.data.length === 0) return (
+      <Form onSubmit={async (values) => {
+        try {
+          const created = await api<Project>('POST', '/projects', values);
+          setProject(created.id);
+          await projects.reload();
+        } catch (e) {
+          setFailure((e as Error).message);
+        }
+      }}>
+        <Muted>Primero crea un proyecto: agrupa las apps de un mismo producto.</Muted>
+        <TextField name="name" label="Nombre del proyecto" required />
+        <TextField name="slug" label="Identificador" hint="Minúsculas y guiones; no se puede cambiar" required />
+        <div><Button intent="primary" submit>Crear proyecto</Button></div>
+      </Form>
+    );
+    if (what === 'repo') return <RepoForm projectId={chosen!} onCreated={(app) => onCreated(chosen!, app)} />;
+    return (
+      <>
+        {!projectId && (
+          <SelectField name="project" label="En qué proyecto" defaultValue={chosen} onChange={setProject}
+            options={projects.data.map((p) => ({ value: p.id, label: p.name }))} />
+        )}
+        <Cards>
+          <CardButton title="Desde un repositorio" detail="Tu código de GitHub: web, API, bot…" onClick={() => setWhat('repo')} />
+          <CardButton title="Base de datos o servicio" detail="PostgreSQL, Redis, MongoDB, Blobgate…" onClick={() => setWhat('service')} />
+        </Cards>
+      </>
+    );
+  };
+
   return (
     <Modal title="Añadir" onClose={onClose}>
       {failure && <Notice tone="danger">{failure}</Notice>}
-      {!projects.data ? <Loading /> : projects.data.length === 0 ? (
-        <Form onSubmit={async (values) => {
-          try {
-            const created = await api<Project>('POST', '/projects', values);
-            setProject(created.id);
-            await projects.reload();
-          } catch (e) {
-            setFailure((e as Error).message);
-          }
-        }}>
-          <Muted>Primero crea un proyecto: agrupa las apps de un mismo producto.</Muted>
-          <TextField name="name" label="Nombre del proyecto" required />
-          <TextField name="slug" label="Identificador" hint="Minúsculas y guiones; no se puede cambiar" required />
-          <div><Button intent="primary" submit>Crear proyecto</Button></div>
-        </Form>
-      ) : what === 'repo' ? (
-        <RepoForm projectId={chosen!} onCreated={(app) => onCreated(chosen!, app)} />
-      ) : (
-        <>
-          {!projectId && (
-            <SelectField name="project" label="En qué proyecto" defaultValue={chosen} onChange={setProject}
-              options={projects.data.map((p) => ({ value: p.id, label: p.name }))} />
-          )}
-          <Cards>
-            <CardButton title="Desde un repositorio" detail="Tu código de GitHub: web, API, bot…" onClick={() => setWhat('repo')} />
-            <CardButton title="Base de datos o servicio" detail="PostgreSQL, Redis, MongoDB, Blobgate…" onClick={() => setWhat('service')} />
-          </Cards>
-        </>
-      )}
+      {content()}
     </Modal>
   );
 }

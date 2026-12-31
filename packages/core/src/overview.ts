@@ -1,6 +1,6 @@
 import { canSee } from './access.ts';
 import { deploy, environmentState } from './deploy.ts';
-import { DomainError, type Environment, type User } from './domain.ts';
+import { DomainError, type DeploymentStatus, type Environment, type User } from './domain.ts';
 import { describeLinks } from './links.ts';
 import { getProject, listProjects } from './catalog.ts';
 import type { Deps } from './ports.ts';
@@ -9,6 +9,24 @@ import { requireEnvironment, requireRole } from './access.ts';
 
 /** "ok" en marcha · "degraded" faltan réplicas · "down" ninguna · "progress" desplegando · "failed" el último falló. */
 export type AppState = 'ok' | 'degraded' | 'down' | 'progress' | 'failed' | 'stopped' | 'none';
+
+type BackupState = 'ok' | 'failed' | 'waiting' | 'missing';
+
+function appState(latest: DeploymentStatus | undefined, running: number, desired: number): AppState {
+  if (!latest) return 'none';
+  if (latest === 'building' || latest === 'running') return 'progress';
+  if (latest !== 'succeeded') return 'failed';
+  if (desired === 0) return 'stopped';
+  if (running >= desired) return 'ok';
+  return running ? 'degraded' : 'down';
+}
+
+/** Cómo está la copia de unos datos, por sus tareas y la última ejecución de cada una. */
+function backupState(jobs: number, last: { status: string }[]): BackupState {
+  if (!jobs) return 'missing';
+  if (last.some((run) => run.status === 'failed')) return 'failed';
+  return last.some((run) => run.status === 'succeeded') ? 'ok' : 'waiting';
+}
 
 export async function overview(deps: Deps, actor: User, environment: Environment) {
   requireEnvironment(deps, environment);
@@ -22,20 +40,16 @@ export async function overview(deps: Deps, actor: User, environment: Environment
       const [latest] = state.deployments;
       const running = state.components.reduce((n, c) => n + c.running, 0);
       const desired = state.components.reduce((n, c) => n + c.desired, 0);
-      const status: AppState = !latest ? 'none'
-        : latest.status === 'building' || latest.status === 'running' ? 'progress'
-          : latest.status !== 'succeeded' ? 'failed'
-            : desired === 0 ? 'stopped' : running >= desired ? 'ok' : running ? 'degraded' : 'down';
+      const status = appState(latest?.status, running, desired);
 
       const components = deps.store.components(app.id);
       const configs = components.map((c) => deps.store.config(c.id, environment));
       const kind = serviceKind(app);
       // Solo importa la copia de lo que guarda datos.
-      let backup: 'ok' | 'failed' | 'waiting' | 'missing' | undefined;
+      let backup: BackupState | undefined;
       if (components.some((c) => c.volumePath)) {
         const jobs = components.flatMap((c) => deps.store.jobs({ componentId: c.id, environment })).filter((j) => j.task.type === 'backup' && j.enabled);
-        const last = jobs.flatMap((j) => deps.store.jobRuns(j.id, 1));
-        backup = !jobs.length ? 'missing' : last.some((r) => r.status === 'failed') ? 'failed' : last.some((r) => r.status === 'succeeded') ? 'ok' : 'waiting';
+        backup = backupState(jobs.length, jobs.flatMap((j) => deps.store.jobRuns(j.id, 1)));
       }
       return {
         id: app.id, slug: app.slug, kind, repo: app.repo, status, running, desired, backup,

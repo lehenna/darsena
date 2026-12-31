@@ -68,7 +68,8 @@ export function fakeInfra() {
       if (!access.token.startsWith('bga_valido')) throw new DomainError('blobgate_error', 'Blobgate: The token is not valid or has expired.');
       const input = body as { slug: string; username: string };
       const reply = (value: unknown) => value as T;
-      if (method === 'GET') return reply(path === '/buckets' ? [{ id: 1, name: 'OVH' }] : path === '/apps' ? spaces : spaceUsers);
+      const lists: Record<string, unknown> = { '/buckets': [{ id: 1, name: 'OVH' }], '/apps': spaces };
+      if (method === 'GET') return reply(lists[path] ?? spaceUsers);
       if (method === 'DELETE') return reply(void spaceUsers.splice(spaceUsers.findIndex((u) => path === `/users/${u.id}`), 1));
       if (path === '/apps') return reply(void spaces.push({ slug: input.slug, name: input.slug, active: true }));
       if (path === '/users') {

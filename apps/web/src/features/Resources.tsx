@@ -1,5 +1,5 @@
 import type { Member, Resource, ResourceKind, Resources as Found } from '@deploy/contracts';
-import { Button, Chip, DataTable, Empty, Form, IconButton, Loading, Modal, Notice, PageHeader, Tabs, TextField } from '@deploy/ui';
+import { Button, Chip, DataTable, Empty, Form, IconButton, Listed, Modal, Notice, PageHeader, Tabs, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction, type PendingAction } from './ConfirmAction.tsx';
@@ -44,9 +44,9 @@ export function Resources({ me }: { me: Member }) {
       {error && !creating && <Notice tone="danger">{error}</Notice>}
       <Tabs label="Tipo de recurso" value={kind} onChange={setKind}
         tabs={(Object.keys(KINDS) as ResourceKind[]).map((value) => ({ value, label: KINDS[value].label }))} />
-      {!data ? !error && <Loading /> : data[kind].length === 0 ? <Empty title="No hay nada" /> : (
+      <Listed items={data?.[kind]} failed={Boolean(error)} empty={<Empty title="No hay nada" />}>{(items) => (
         <DataTable caption={KINDS[kind].label} columns={['Nombre', 'Estado', 'Quién', '']}
-          rows={data[kind].map((resource) => ({
+          rows={items.map((resource) => ({
             id: resource.id,
             cells: [
               <code className="ui-wrap">{resource.name}</code>,
@@ -55,7 +55,7 @@ export function Resources({ me }: { me: Member }) {
               canRemove && !resource.users.length && !resource.keptBy ? <IconButton icon="remove" intent="danger" label={`Borrar ${resource.name}`} onClick={() => askRemoval(resource)} /> : null,
             ],
           }))} />
-      )}
+      )}</Listed>
       {creating && (
         <Modal title={create!} onClose={() => setCreating(false)}>
           {error && <Notice tone="danger">{error}</Notice>}

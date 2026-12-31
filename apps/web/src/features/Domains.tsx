@@ -1,5 +1,5 @@
 import type { Domain, EnvironmentDef } from '@deploy/contracts';
-import { Button, CheckField, Chip, DataTable, Empty, Form, IconButton, Loading, Modal, Muted, Notice, PageHeader, Row, SelectField, TextArea, TextField } from '@deploy/ui';
+import { Button, CheckField, Chip, DataTable, Empty, Form, IconButton, Listed, Modal, Muted, Notice, PageHeader, Row, SelectField, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -9,9 +9,14 @@ import { useLoad } from './useLoad.ts';
 
 const TLS = { http: "Automático (Let's Encrypt)", custom: 'Certificado propio' };
 
+function urgency(days: number) {
+  if (days < 7) return 'bad';
+  return days < 30 ? 'warn' : 'ok';
+}
+
 function Expiry({ date }: { date: string }) {
   const days = Math.floor((Date.parse(date) - Date.now()) / 86_400_000);
-  return <Chip tone={days < 7 ? 'bad' : days < 30 ? 'warn' : 'ok'}>Propio · vence {new Date(date).toLocaleDateString()}</Chip>;
+  return <Chip tone={urgency(days)}>Propio · vence {new Date(date).toLocaleDateString()}</Chip>;
 }
 
 export function Domains() {
@@ -33,9 +38,9 @@ export function Domains() {
       <PageHeader title={PLACES.domains.name} term={PLACES.domains.term} subtitle="Cada app elige un subdominio de estos dominios." actions={data?.length ? create : undefined} />
       {error && !editing && <Notice tone="danger">{error}</Notice>}
       <Topic id="domains" />
-      {!data ? <Loading /> : data.length === 0 ? <Empty title="Registra un dominio para publicar tus apps">{create}</Empty> : (
+      <Listed items={data} empty={<Empty title="Registra un dominio para publicar tus apps">{create}</Empty>}>{(items) => (
         <DataTable caption="Dominios" columns={['Dominio', 'Entornos', 'Certificado', '']}
-          rows={data.map((d) => ({
+          rows={items.map((d) => ({
             id: d.id,
             cells: [
               d.name, d.environments.join(', ') || 'ninguno',
@@ -46,7 +51,7 @@ export function Domains() {
               </Row>,
             ],
           }))} />
-      )}
+      )}</Listed>
       {editing && environments.data && (
         <Modal title={current ? current.name : 'Añadir dominio'} onClose={() => setEditing(undefined)}>
           {error && <Notice tone="danger">{error}</Notice>}
