@@ -36,14 +36,22 @@ Search before writing. If it almost fits, generalize it. A second copy is a bug.
 Check what is wrong first, return, and leave the main path unindented. No `else` after `return`, no nested `if` when two
 guards do, no chained ternaries. In React, return loading, error and empty states before the content.
 
-### Do not over-build
+### Simple and decoupled
 
+The most direct solution, with clean names and short functions. Abstract at the boundaries (database, Docker, GitHub,
+third-party libraries) behind small interfaces declared by their consumer; a change in one piece stays in that piece.
 No abstraction without a current use.
 
 ### Language
 
 Identifiers and documentation are in English. Code comments are in Spanish and explain why, not what.
 **The panel and the installer speak Spanish**: that is what the people who operate it read.
+
+## Theme
+
+- **Concept:** a harbor where your apps dock. **Motif:** a wave under titles. **Palette:** harbor navy, violet and turquoise.
+- The logo (`apps/web/public/logo.svg`) and the illustration (`packages/ui/src/harbor.svg`) are single files shared by the panel, the website and the README.
+- The theme never changes the wording of errors, confirmations or security messages.
 
 ## UI and UX
 
