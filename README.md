@@ -7,6 +7,7 @@ A self-hosted panel to deploy your apps on Docker Swarm from GitHub releases, ov
 - Each connected app gets its own database user, its own network and its connection variable.
 - Variables and secrets per environment, custom domains, scheduled jobs and backups, colored live logs.
 - GitHub sign-in with an allowlist and roles, audit log, several servers.
+- Volumes, networks and images with who uses them, and an [API](docs/api.md) with scoped tokens.
 
 The interface is in Spanish.
 
@@ -25,6 +26,7 @@ See [docs/installation.md](docs/installation.md).
 
 - [Installation](docs/installation.md)
 - [Operations](docs/operations.md): databases, backups, several servers and known limits
+- [API](docs/api.md): tokens, scopes and common requests
 - [Development](docs/development.md)
 
 ## License

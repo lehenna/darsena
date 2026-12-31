@@ -6,6 +6,22 @@ Create them with **Añadir**. In an app, **Conexiones → Conectar** creates its
 service's network and gives it the connection variable on the next deploy. "Cuenta principal" is for data that already
 existed. Deploy the service first. Disconnecting never deletes data.
 
+## Blobgate
+
+Blobgate 0.3.0 or later can be administered from the panel. In Blobgate create a management token (*Mi cuenta → Crear
+token → Gestionar*) and save it in the Blobgate service, under **Conexiones**. From then on, connecting an app asks for a
+bucket, creates the app's own space and token, and passes `BLOBGATE_APP` and `BLOBGATE_TOKEN` on the next deploy.
+Disconnecting removes that access; the files stay.
+
+Blobgate keeps its data in SQLite unless you connect it to a PostgreSQL service, with the variable
+`BLOBGATE_DATABASE_URL`. Existing data does not move by itself: follow Blobgate's
+[database guide](https://github.com/lehenna/blobgate/blob/main/docs/database.md) first.
+
+## Resources
+
+**Recursos** lists volumes, networks and images of the server where the panel runs, with who uses each one. Only what
+nobody uses or reserves can be deleted. Deleting a volume needs the super administrator, and typing its name.
+
 ## Backups
 
 Database backups go to S3 through [Blobgate](https://github.com/lehenna/blobgate). PostgreSQL, MySQL, MariaDB and MongoDB
