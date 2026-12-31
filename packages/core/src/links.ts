@@ -117,8 +117,11 @@ export async function disconnect(deps: Deps, actor: User, id: string) {
   if (!link) throw new DomainError('not_found', 'La conexión no existe.');
   requireComponent(deps, actor, link.componentId);
   const access = serviceInfo(deps, link.serviceAppId)?.kind === 'blobgate' ? blobgateAccess(deps, link.serviceAppId, link.environment) : undefined;
+  // Otra conexión del mismo componente a este Blobgate usa el mismo usuario.
+  const shared = deps.store.links().some((l) => l.id !== id && l.serviceAppId === link.serviceAppId
+    && l.environment === link.environment && l.account?.user === link.account?.user);
   // Su token deja de valer; si Blobgate no responde, la conexión no se quita.
-  if (access && link.account) await removeSpaceUser(deps, access, link.account.user);
+  if (access && link.account && !shared) await removeSpaceUser(deps, access, link.account.user);
   deps.store.deleteLink(id);
   touch(deps, link.componentId, link.environment);
   deps.store.audit(deps.now().toISOString(), actor.id, 'service.disconnected', link.variable);

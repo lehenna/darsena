@@ -273,7 +273,12 @@ test('conectar una app a Blobgate crea su espacio y su token, y desconectar lo r
   assert.match(env.BLOBGATE_API!, /:2563$/);
 
   const { uses } = (await (await owner('GET', `/apps/${consumer.id}/quality/connections`)).json()) as { uses: { id: string }[] };
+  // Con dos conexiones al mismo Blobgate, quitar una no deja a la otra sin token.
+  await owner('POST', '/connections', { componentId, serviceAppId: files.id, environment: 'quality', variable: 'OTRA_URL' });
   assert.equal((await owner('DELETE', `/connections/${uses[0]!.id}`)).status, 204);
+  assert.equal(infra.spaceUsers.length, 1);
+  const second = (await (await owner('GET', `/apps/${consumer.id}/quality/connections`)).json()) as { uses: { id: string }[] };
+  assert.equal((await owner('DELETE', `/connections/${second.uses[0]!.id}`)).status, 204);
   assert.equal(infra.spaceUsers.length, 0);
   assert.equal(infra.spaces.length, 1, 'los archivos se quedan');
 });
