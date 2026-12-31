@@ -3,6 +3,7 @@ import { Badge, Button, CheckField, DataTable, Form, IconButton, Loading, Modal,
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
+import { PLACES } from './glossary.ts';
 import { useLoad } from './useLoad.ts';
 
 export function Environments() {
@@ -18,7 +19,7 @@ export function Environments() {
 
   return (
     <>
-      <PageHeader title="Entornos" subtitle="Cada app tiene variables, dominios y despliegues propios en cada entorno."
+      <PageHeader title={PLACES.environments.name} term={PLACES.environments.term} subtitle="Cada app tiene variables, dominios y despliegues propios en cada entorno."
         actions={<Button intent="primary" onClick={() => setEditing('new')}>Nuevo entorno</Button>} />
       {error && !editing && <Notice tone="danger">{error}</Notice>}
       {!data ? <Loading /> : (

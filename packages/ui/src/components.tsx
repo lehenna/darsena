@@ -86,7 +86,7 @@ export const Narrow = ({ children }: { children: ReactNode }) => (
 );
 
 export function Shell({ brand, account, nav, children }: {
-  brand: string; account: ReactNode; nav: { label: string; icon: IconName; hue: string; current: boolean; onSelect: () => void }[]; children: ReactNode;
+  brand: string; account: ReactNode; nav: { label: string; hint?: string; icon: IconName; hue: string; current: boolean; onSelect: () => void }[]; children: ReactNode;
 }) {
   // En pantallas estrechas el menú es un cajón: se cierra al elegir.
   const select = (item: { onSelect: () => void }) => {
@@ -101,7 +101,7 @@ export function Shell({ brand, account, nav, children }: {
           <Stack>
             {nav.map((item) => (
               <Button key={item.label} intent={item.current ? 'primary' : 'quiet'} onClick={() => select(item)}>
-                <span className={`ui-nav-label ui-hue-${item.hue}`} {...(item.current && { 'aria-current': 'page' as const })}><Icon name={item.icon} />{item.label}</span>
+                <span className={`ui-nav-label ui-hue-${item.hue}`} {...(item.current && { 'aria-current': 'page' as const })}><Icon name={item.icon} /><span className="ui-nav-text">{item.label}{item.hint && <small>{item.hint}</small>}</span></span>
               </Button>
             ))}
           </Stack>
@@ -175,14 +175,14 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: {
 }
 
 /** Título de página, con volver y acciones. */
-export function PageHeader({ title, subtitle, back, actions }: {
-  title: string; subtitle?: string; back?: { label: string; onClick: () => void }; actions?: ReactNode;
+export function PageHeader({ title, term, subtitle, back, actions }: {
+  title: string; term?: string; subtitle?: string; back?: { label: string; onClick: () => void }; actions?: ReactNode;
 }) {
   return (
     <header className="ui-header">
       {back && <button type="button" className="ui-back" onClick={back.onClick}><Icon name="back" size={16} />{back.label}</button>}
       <div className="ui-bar">
-        <div><Heading level={1}>{title}</Heading>{subtitle && <Muted>{subtitle}</Muted>}</div>
+        <div>{term && <p className="ui-term">{term}</p>}<Heading level={1}>{title}</Heading>{subtitle && <Muted>{subtitle}</Muted>}</div>
         {actions && <div className="ui-actions">{actions}</div>}
       </div>
     </header>

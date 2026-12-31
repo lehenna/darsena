@@ -3,6 +3,7 @@ import { Button, Cards, Chip, Chips, Empty, Loading, Notice, PageHeader, Section
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { Add } from './Add.tsx';
+import { PLACES } from './glossary.ts';
 import { Topic } from './help.tsx';
 import { KIND_LABEL, StatusChips } from './status.tsx';
 import { useLoad } from './useLoad.ts';
@@ -27,7 +28,7 @@ export function Overview({ canEdit, onOpen, environment, onEnvironment }: {
   if (!current) return <Loading />;
   return (
     <>
-      <PageHeader title="Inicio" subtitle="Qué hay, cómo está y quién usa qué." />
+      <PageHeader title={PLACES.home.name} term={PLACES.home.term} subtitle="Qué hay, cómo está y quién usa qué." />
       <Tabs label="Entorno" value={current.slug} onChange={onEnvironment} tabs={environments.data!.map((e) => ({ value: e.slug, label: e.name }))} />
       <Board key={current.slug} environment={current} canEdit={canEdit} onOpen={onOpen} />
     </>

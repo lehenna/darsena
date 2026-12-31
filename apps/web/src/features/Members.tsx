@@ -3,6 +3,7 @@ import { Badge, Button, CheckField, DataTable, Form, Loading, Modal, More, Muted
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
+import { PLACES } from './glossary.ts';
 import { ROLE_LABELS as LABELS } from './roles.ts';
 import { useLoad } from './useLoad.ts';
 
@@ -56,7 +57,7 @@ export function Members({ me }: { me: Member }) {
 
   return (
     <>
-      <PageHeader title="Miembros" subtitle="Solo entran las cuentas de GitHub de esta lista."
+      <PageHeader title={PLACES.members.name} term={PLACES.members.term} subtitle="Solo entran las cuentas de GitHub de esta lista."
         actions={<Button intent="primary" onClick={() => open('new')}>Añadir miembro</Button>} />
       {error && !editing && <Notice tone="danger">{error}</Notice>}
       {!data ? <Loading /> : (

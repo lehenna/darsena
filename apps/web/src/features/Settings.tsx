@@ -2,13 +2,14 @@ import type { Member, RegistrySettings } from '@deploy/contracts';
 import { Button, Form, Loading, Muted, Notice, PageHeader, Panel, SecretField, TextField } from '@deploy/ui';
 import { api } from '../api.ts';
 import { PanelBackup } from './PanelBackup.tsx';
+import { PLACES } from './glossary.ts';
 import { useLoad } from './useLoad.ts';
 
 export function Settings({ me }: { me: Member }) {
   const { data, error, act } = useLoad<RegistrySettings>('/settings/registry');
   return (
     <>
-      <PageHeader title="Ajustes" />
+      <PageHeader title={PLACES.settings.name} term={PLACES.settings.term} />
       {error && <Notice tone="danger">{error}</Notice>}
       <Panel title="Registro de imágenes (GHCR)">
         {!data ? <Loading /> : (

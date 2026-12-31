@@ -49,6 +49,8 @@ Identifiers and documentation are in English. Code comments are in Spanish and e
 
 Follow the [Sillar UI rules](https://github.com/lehenna/sillarui/blob/main/docs/ui-rules.md), and:
 
+- Harbor names (Puerto, Muelles, Flota...) live in `glossary.ts` and `docs/glossary.md`, and always appear with the usual
+  technical term. Do not rename words Docker users already know, such as app, volume, deploy or logs.
 - Simple first. Advanced options go behind a collapsible, a tab or a dialog.
 - Help for beginners next to the thing it explains, with a link to official documentation.
 - State is shown with chips; color never carries meaning alone.

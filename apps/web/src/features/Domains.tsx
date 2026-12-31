@@ -3,6 +3,7 @@ import { Button, CheckField, Chip, DataTable, Empty, Form, IconButton, Loading, 
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
+import { PLACES } from './glossary.ts';
 import { Topic } from './help.tsx';
 import { useLoad } from './useLoad.ts';
 
@@ -29,7 +30,7 @@ export function Domains() {
 
   return (
     <>
-      <PageHeader title="Dominios" subtitle="Cada app elige un subdominio de estos dominios." actions={data?.length ? create : undefined} />
+      <PageHeader title={PLACES.domains.name} term={PLACES.domains.term} subtitle="Cada app elige un subdominio de estos dominios." actions={data?.length ? create : undefined} />
       {error && !editing && <Notice tone="danger">{error}</Notice>}
       <Topic id="domains" />
       {!data ? <Loading /> : data.length === 0 ? <Empty title="Registra un dominio para publicar tus apps">{create}</Empty> : (

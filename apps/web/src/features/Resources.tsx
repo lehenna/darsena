@@ -3,6 +3,7 @@ import { Button, Chip, DataTable, Empty, Form, IconButton, Loading, Modal, Notic
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction, type PendingAction } from './ConfirmAction.tsx';
+import { PLACES } from './glossary.ts';
 import { Topic } from './help.tsx';
 import { useLoad } from './useLoad.ts';
 
@@ -37,7 +38,7 @@ export function Resources({ me }: { me: Member }) {
 
   return (
     <>
-      <PageHeader title="Recursos" subtitle="Lo que Docker tiene en este servidor."
+      <PageHeader title={PLACES.resources.name} term={PLACES.resources.term} subtitle="Lo que Docker tiene en este servidor."
         actions={create && <Button intent="primary" onClick={() => setCreating(true)}>{create}</Button>} />
       <Topic id="resources" />
       {error && !creating && <Notice tone="danger">{error}</Notice>}

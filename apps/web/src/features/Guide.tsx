@@ -1,12 +1,18 @@
-import { Help, PageHeader, Panel, Muted } from '@deploy/ui';
+import { DataTable, Help, Muted, PageHeader, Panel } from '@deploy/ui';
+import { PLACES } from './glossary.ts';
 import { LINKS, Topic } from './help.tsx';
 
 export function Guide() {
   return (
     <>
-      <PageHeader title="Guía" subtitle="Lo básico primero; lo demás, plegado." />
+      <PageHeader title={PLACES.guide.name} term={PLACES.guide.term} subtitle="Lo básico primero; lo demás, plegado." />
+      <Panel title="Los nombres del puerto">
+        <Muted>Dársena usa palabras de puerto en algunas secciones. Al lado va siempre el nombre de toda la vida.</Muted>
+        <DataTable caption="Glosario" columns={['En Dársena', 'Es', 'Para qué sirve']}
+          rows={Object.entries(PLACES).map(([id, place]) => ({ id, cells: [<strong>{place.name}</strong>, place.term ?? place.name, place.about] }))} />
+      </Panel>
       <Panel title="Publicar una app en 4 pasos">
-        <Muted>1. En Inicio pulsa Añadir y elige tu repositorio.</Muted>
+        <Muted>1. En Puerto pulsa Añadir y elige tu repositorio.</Muted>
         <Muted>2. Si necesita una base de datos, añádela y conéctala en la pestaña Conexiones.</Muted>
         <Muted>3. Pon sus variables y, si debe verse en internet, un dominio en Configuración.</Muted>
         <Muted>4. Despliega eligiendo una release. El mapa te dice si quedó en verde.</Muted>
@@ -16,7 +22,7 @@ export function Guide() {
           <p>La imagen es tu app empaquetada. Un servicio es esa imagen corriendo. Las réplicas son copias iguales para aguantar más o no cortar al actualizar.</p>
         </Help>
         <Help title="Volumen">
-          <p>La carpeta donde una base guarda sus datos. Sobrevive a despliegues y Dársena nunca la borra.</p>
+          <p>La carpeta donde una base guarda sus datos. Sobrevive a despliegues. Dársena nunca la borra sola.</p>
         </Help>
         <Help title="Entorno">
           <p>Una instalación separada de lo mismo, con sus variables y datos: por ejemplo Quality para probar y Producción para la gente.</p>

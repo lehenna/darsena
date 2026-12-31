@@ -6,6 +6,7 @@ import { AppView } from './AppView.tsx';
 import { Audit } from './Audit.tsx';
 import { Domains } from './Domains.tsx';
 import { Environments } from './Environments.tsx';
+import { PLACES, type Section } from './glossary.ts';
 import { Guide } from './Guide.tsx';
 import { Overview } from './Overview.tsx';
 import { Members } from './Members.tsx';
@@ -15,8 +16,6 @@ import { Resources } from './Resources.tsx';
 import { ProjectView } from './ProjectView.tsx';
 import { Settings } from './Settings.tsx';
 import { ApiTokens } from './ApiTokens.tsx';
-
-type Section = 'home' | 'guide' | 'projects' | 'nodes' | 'resources' | 'domains' | 'environments' | 'members' | 'audit' | 'tokens' | 'settings';
 
 /** El icono repite el nombre y el color agrupa: uso diario, infraestructura, acceso y ajustes. */
 const LOOK: Record<Section, { icon: IconName; hue: string }> = {
@@ -36,8 +35,8 @@ export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
     setProjectId(project);
     setAppId(app);
   };
-  const item = (id: Section, label: string) => ({ label, ...LOOK[id], current: section === id, onSelect: () => { setSection(id); open(); } });
-  const admin: [Section, string][] = [['nodes', 'Servidores'], ['resources', 'Recursos'], ['domains', 'Dominios'], ['environments', 'Entornos'], ['members', 'Miembros'], ['audit', 'Auditoría'], ['tokens', 'Tokens de API'], ['settings', 'Ajustes']];
+  const item = (id: Section) => ({ label: PLACES[id].name, hint: PLACES[id].term, ...LOOK[id], current: section === id, onSelect: () => { setSection(id); open(); } });
+  const admin: Section[] = ['nodes', 'resources', 'domains', 'environments', 'members', 'audit', 'tokens', 'settings'];
   const pages = { nodes: <Nodes me={me} />, resources: <Resources me={me} />, domains: <Domains />, environments: <Environments />, members: <Members me={me} />, audit: <Audit />, tokens: <ApiTokens />, settings: <Settings me={me} /> };
 
   return (
@@ -45,7 +44,7 @@ export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
       brand="Dársena"
       account={<AccountMenu name={me.name ?? me.login} avatarUrl={me.avatarUrl}
         onSignOut={() => void api('POST', '/auth/logout').finally(onSignOut)} />}
-      nav={[item('home', 'Inicio'), item('projects', 'Proyectos'), ...(manager ? admin.map(([id, label]) => item(id, label)) : []), item('guide', 'Guía')]}
+      nav={(['home', 'projects', ...(manager ? admin : []), 'guide'] as Section[]).map(item)}
     >
       {section === 'guide' ? <Guide /> : section === 'home' && !appId ? (
         <Overview canEdit={manager} environment={environment} onEnvironment={setEnvironment}
