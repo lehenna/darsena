@@ -13,8 +13,9 @@ import { Nodes } from './Nodes.tsx';
 import { Projects } from './Projects.tsx';
 import { ProjectView } from './ProjectView.tsx';
 import { Settings } from './Settings.tsx';
+import { ApiTokens } from './ApiTokens.tsx';
 
-type Section = 'home' | 'guide' | 'projects' | 'nodes' | 'domains' | 'environments' | 'members' | 'audit' | 'settings';
+type Section = 'home' | 'guide' | 'projects' | 'nodes' | 'domains' | 'environments' | 'members' | 'audit' | 'tokens' | 'settings';
 
 export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
   const manager = me.role === 'admin' || me.role === 'super_admin';
@@ -27,8 +28,8 @@ export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
     setAppId(app);
   };
   const item = (id: Section, label: string) => ({ label, current: section === id, onSelect: () => { setSection(id); open(); } });
-  const admin: [Section, string][] = [['nodes', 'Servidores'], ['domains', 'Dominios'], ['environments', 'Entornos'], ['members', 'Miembros'], ['audit', 'Auditoría'], ['settings', 'Ajustes']];
-  const pages = { nodes: <Nodes me={me} />, domains: <Domains />, environments: <Environments />, members: <Members me={me} />, audit: <Audit />, settings: <Settings me={me} /> };
+  const admin: [Section, string][] = [['nodes', 'Servidores'], ['domains', 'Dominios'], ['environments', 'Entornos'], ['members', 'Miembros'], ['audit', 'Auditoría'], ['tokens', 'Tokens de API'], ['settings', 'Ajustes']];
+  const pages = { nodes: <Nodes me={me} />, domains: <Domains />, environments: <Environments />, members: <Members me={me} />, audit: <Audit />, tokens: <ApiTokens />, settings: <Settings me={me} /> };
 
   return (
     <Shell

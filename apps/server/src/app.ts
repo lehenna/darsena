@@ -4,10 +4,11 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
-import { addMemberSchema, claimSchema, setupSchema, updateMemberSchema } from '@deploy/contracts';
+import { addMemberSchema, apiTokenSchema, claimSchema, setupSchema, updateMemberSchema } from '@deploy/contracts';
+import { tokenRefusal } from './apiAccess.ts';
 import { catalogRoutes } from './catalog.ts';
 import {
-  addMember, authenticate, checkBootstrapToken, DomainError, initialize, listMembers, removeMember,
+  addMember, authenticate, authenticateToken, checkBootstrapToken, createApiToken, listApiTokens, revokeApiToken, DomainError, initialize, listMembers, removeMember,
   SESSION_DAYS, setupStatus, signIn, signOut, updateMember, type Deps, type ErrorCode, type User,
 } from '@deploy/core';
 
@@ -43,10 +44,12 @@ export function createApp(deps: Deps, options: { publicUrl: string }) {
 
   const api = new Hono<{ Variables: { user: User } }>();
   api.use(bodyLimit({ maxSize: 512 * 1024 }));
-  // Toda mutación tiene que venir de la propia interfaz.
+  // Con sesión, toda mutación tiene que venir de la propia interfaz. Un token no lo
+  // envía el navegador por su cuenta: no hace falta comprobar el origen.
+  const bearer = (c: Context) => /^Bearer +(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
   api.use(async (c, next) => {
     c.header('cache-control', 'no-store');
-    if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') !== publicUrl) {
+    if (!['GET', 'HEAD'].includes(c.req.method) && !bearer(c) && c.req.header('origin') !== publicUrl) {
       return c.json({ error: { code: 'bad_origin', message: `Abre el panel desde ${publicUrl}.` } }, 403);
     }
     await next();
@@ -107,6 +110,17 @@ export function createApp(deps: Deps, options: { publicUrl: string }) {
   });
 
   api.use(async (c, next) => {
+    const value = bearer(c);
+    if (value) {
+      const found = authenticateToken(deps, value);
+      if (!found) return c.json({ error: { code: 'unauthenticated', message: 'El token no es válido o ha caducado.' } }, 401);
+      const path = c.req.path.slice('/api/v1'.length);
+      const refusal = tokenRefusal(found.token.scope, c.req.method, path);
+      if (refusal) return c.json({ error: { code: 'forbidden', message: refusal } }, 403);
+      if (!['GET', 'HEAD'].includes(c.req.method)) deps.store.audit(deps.now().toISOString(), found.user.id, 'token.request', `${found.token.name}: ${c.req.method} ${path}`);
+      c.set('user', found.user);
+      return next();
+    }
     const user = authenticate(deps, getCookie(c, 'session'));
     if (!user) return c.json({ error: { code: 'unauthenticated', message: 'Inicia sesión.' } }, 401);
     c.set('user', user);
@@ -129,6 +143,12 @@ export function createApp(deps: Deps, options: { publicUrl: string }) {
   api.patch('/members/:id', async (c) => c.json(member(updateMember(deps, c.get('user'), c.req.param('id'), await body(c, updateMemberSchema)))));
   api.delete('/members/:id', (c) => {
     removeMember(deps, c.get('user'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  api.get('/tokens', (c) => c.json(listApiTokens(deps, c.get('user'))));
+  api.post('/tokens', async (c) => c.json(createApiToken(deps, c.get('user'), await body(c, apiTokenSchema)), 201));
+  api.delete('/tokens/:id', (c) => {
+    revokeApiToken(deps, c.get('user'), c.req.param('id'));
     return c.body(null, 204);
   });
   catalogRoutes(api, deps, body);

@@ -151,6 +151,14 @@ export interface PanelBackupView {
   configured: boolean; url?: string; app?: string; prefix?: string; time?: string; nextRunAt?: string;
   last?: { at: string; ok: boolean; log: string };
 }
+export const apiTokenSchema = z.object({
+  name: z.string().trim().min(1, 'Obligatorio').max(100),
+  scope: z.enum(['read', 'deploy', 'full']),
+  days: z.coerce.number().int().min(0).max(3650),
+});
+export type ApiScope = z.infer<typeof apiTokenSchema>['scope'];
+export interface ApiToken { id: string; name: string; scope: ApiScope; createdAt: string; expiresAt?: string; lastUsedAt?: string }
+
 export interface AuditEntry { at: string; login?: string; action: string; target: string }
 export interface Domain { id: string; name: string; environments: string[]; tls: 'http' | 'custom'; certificate?: { names: string[]; expiresAt: string } }
 export interface Project { id: string; slug: string; name: string }

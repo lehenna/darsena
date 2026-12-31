@@ -214,3 +214,32 @@ test('cada miembro ve solo sus apps y los entornos se crean a medida', async () 
   assert.equal((await owner('DELETE', `/environments/${staging.id}?confirm=staging`)).status, 204);
   assert.equal((await owner('GET', `/apps/${mine}/staging/state`)).status, 404);
 });
+
+test('tokens de API: alcance, caducidad y lo que nunca pueden', async () => {
+  const { deps, browser, login } = harness();
+  const owner = browser();
+  await owner('POST', '/setup', form(issueBootstrapToken(deps)!));
+  await login(owner, 'ana');
+  const create = async (scope: string, days = 0) => (await (await owner('POST', '/tokens', { name: scope, scope, days })).json()) as { value: string; token: { id: string } };
+  const read = await create('read');
+  const deploy = await create('deploy');
+  const full = await create('full', 30);
+  const app = createApp(deps, { publicUrl: ORIGIN });
+  // Sin cookie ni origen: como lo haría otra aplicación.
+  const call = async (token: string, method: string, path: string, body?: object) =>
+    (await app.request(`/api/v1${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).status;
+
+  assert.equal(await call(read.value, 'GET', '/projects'), 200);
+  assert.equal(await call(read.value, 'POST', '/projects', { slug: 'no', name: 'No' }), 403);
+  assert.equal(await call(deploy.value, 'POST', '/projects', { slug: 'no', name: 'No' }), 403);
+  assert.equal(await call(full.value, 'POST', '/projects', { slug: 'si', name: 'Sí' }), 201);
+  for (const [method, path] of [['GET', '/members'], ['POST', '/tokens'], ['GET', '/tokens'], ['POST', '/nodes/join'], ['PUT', '/settings/registry']] as const) {
+    assert.equal(await call(full.value, method, path, method === 'GET' ? undefined : {}), 403, `${method} ${path}`);
+  }
+  assert.equal(await call('dsn_inventado', 'GET', '/projects'), 401);
+
+  assert.equal((await owner('DELETE', `/tokens/${read.token.id}`)).status, 204);
+  assert.equal(await call(read.value, 'GET', '/projects'), 401);
+  deps.now = () => new Date(Date.now() + 31 * 86_400_000);
+  assert.equal(await call(full.value, 'GET', '/projects'), 401);
+});

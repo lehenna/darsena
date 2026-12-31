@@ -1,4 +1,5 @@
 import type {
+  ApiToken,
   App, Component, ComponentConfig, Deployment, Domain, Environment, EnvironmentDef, EnvVar, GitHubApp, GitHubIdentity, Job,
   JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, ServiceSpec, ServiceStatus, User,
 } from './domain.ts';
@@ -152,6 +153,12 @@ export interface Store extends CatalogStore {
   sessionUser(tokenHash: string, now: string): User | undefined;
   deleteSession(tokenHash: string): void;
   deleteUserSessions(userId: string): void;
+
+  insertApiToken(token: ApiToken, tokenHash: string): void;
+  apiTokens(userId: string): ApiToken[];
+  apiTokenByHash(tokenHash: string): ApiToken | undefined;
+  touchApiToken(id: string, at: string): void;
+  deleteApiToken(id: string): void;
 
   audit(at: string, userId: string | undefined, action: string, target: string): void;
   auditLog(limit: number): AuditEntry[];

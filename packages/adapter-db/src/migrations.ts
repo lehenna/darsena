@@ -149,4 +149,11 @@ export const migrations: string[] = [
     UNIQUE (component_id, environment, variable)
   );
   `,
+  `
+  CREATE TABLE api_tokens (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK (scope IN ('read','deploy','full')), token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL, expires_at TEXT, last_used_at TEXT
+  );
+  `,
 ];

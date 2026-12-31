@@ -48,6 +48,10 @@ export interface EnvironmentDef {
   requireChecks: boolean;
 }
 
+/** read: ver; deploy: además, desplegar y ejecutar; full: lo que pueda su dueño. */
+export type ApiScope = 'read' | 'deploy' | 'full';
+export interface ApiToken { id: string; userId: string; name: string; scope: ApiScope; createdAt: string; expiresAt?: string; lastUsedAt?: string }
+
 export interface Project { id: string; slug: string; name: string }
 export interface App { id: string; projectId: string; slug: string; repo: string }
 /** release: imagen publicada por cada release. build: la construye el panel. fixed: etiqueta fija (bases de datos). */

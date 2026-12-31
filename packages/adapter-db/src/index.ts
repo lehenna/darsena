@@ -1,5 +1,5 @@
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
-import type { Role, Store, User } from '@deploy/core';
+import type { ApiScope, ApiToken, Role, Store, User } from '@deploy/core';
 import { catalogStore, type Box } from './catalog.ts';
 import { migrations } from './migrations.ts';
 
@@ -14,6 +14,16 @@ const toUser = (row: Row): User => ({
   role: String(row.role) as Role,
   active: row.active === 1,
   createdAt: String(row.created_at),
+});
+
+const toApiToken = (row: Row): ApiToken => ({
+  id: String(row.id),
+  userId: String(row.user_id),
+  name: String(row.name),
+  scope: String(row.scope) as ApiScope,
+  createdAt: String(row.created_at),
+  expiresAt: row.expires_at === null ? undefined : String(row.expires_at),
+  lastUsedAt: row.last_used_at === null ? undefined : String(row.last_used_at),
 });
 
 export function sqliteStore(path: string, box: Box): Store & { close(): void; snapshot(to: string): void } {
@@ -113,6 +123,15 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
     sessionUser: (hash, now) => user('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', hash, now),
     deleteSession: (hash) => run('DELETE FROM sessions WHERE token_hash = ?', hash),
     deleteUserSessions: (userId) => run('DELETE FROM sessions WHERE user_id = ?', userId),
+
+    insertApiToken: (t, hash) => run('INSERT INTO api_tokens VALUES (?, ?, ?, ?, ?, ?, ?, ?)', t.id, t.userId, t.name, t.scope, hash, t.createdAt, t.expiresAt ?? null, null),
+    apiTokens: (userId) => db.prepare('SELECT * FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC, rowid DESC').all(userId).map(toApiToken),
+    apiTokenByHash(hash) {
+      const row = one('SELECT * FROM api_tokens WHERE token_hash = ?', hash);
+      return row && toApiToken(row);
+    },
+    touchApiToken: (id, at) => run('UPDATE api_tokens SET last_used_at = ? WHERE id = ?', at, id),
+    deleteApiToken: (id) => run('DELETE FROM api_tokens WHERE id = ?', id),
 
     audit: (at, userId, action, target) => run('INSERT INTO audit_log (at, user_id, action, target) VALUES (?, ?, ?, ?)', at, userId ?? null, action, target),
   };

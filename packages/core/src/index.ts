@@ -2,6 +2,7 @@ export * from './domain.ts';
 export * from './ports.ts';
 export * from './setup.ts';
 export * from './auth.ts';
+export * from './apiTokens.ts';
 export * from './members.ts';
 export * from './catalog.ts';
 export * from './deploy.ts';
