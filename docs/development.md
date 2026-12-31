@@ -14,6 +14,20 @@ organization is `acme` and the client id `Iv1.local`.
 
 `deploy/test-docker.sh` runs the installer against a real Docker and Swarm. It changes the machine, so it only runs in CI.
 
+## Website and demo
+
+The demo is not a copy of the panel: `apps/demo` runs the same server in the browser, with SQLite compiled to
+WebAssembly and `adapter-memory` instead of Docker. A new feature shows up in it by itself; add example data in
+`apps/demo/src/seed.ts` when it needs some.
+
+```sh
+pnpm --filter @deploy/demo dev        # http://localhost:5174
+pnpm --dir site install && pnpm --dir site build
+```
+
+The website is published by the *Website* workflow on every push to `main`. Its screenshots are in `site/src/assets`
+and are taken from the demo.
+
 ## Releasing
 
 Change `VERSION` (and the `version` of each `package.json`), commit as `chore(release): new version X.Y.Z` and push to

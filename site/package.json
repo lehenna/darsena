@@ -1,0 +1,17 @@
+{
+  "name": "darsena-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/add-demo.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/national-park": "^6.0.2",
+    "@sillarui/astro": "1.5.0",
+    "@sillarui/core": "1.5.0",
+    "@sillarui/preferences": "1.5.0",
+    "@sillarui/styles": "1.5.0",
+    "astro": "^7.5.3"
+  }
+}

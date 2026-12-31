@@ -1,0 +1,29 @@
+@import '@sillarui/styles/styles.css';
+@import '@fontsource-variable/national-park';
+/* El mismo tema que el panel. */
+@import '../../packages/ui/src/theme.css';
+
+:root {
+  --sl-font: 'National Park Variable', ui-sans-serif, system-ui, sans-serif;
+  --sl-font-display: var(--sl-font);
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+body { margin: 0; font-family: var(--sl-font); background: var(--sl-color-bg); color: var(--sl-color-text); }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; }
+.hero { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; padding-top: 5rem; padding-bottom: 3rem; text-align: center; }
+.hero h1 { max-width: 48rem; margin: 0; font-size: clamp(2.25rem, 6vw, 3.75rem); line-height: 1.05; text-wrap: balance; }
+.hero h1 span, .brand:hover { color: var(--sl-color-accent); }
+.lead { max-width: 40rem; margin: 0; font-size: 1.15rem; color: var(--sl-color-muted); }
+.note { margin: 0; font-size: .9rem; color: var(--sl-color-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.cta { padding: .75rem 1.5rem; border: 1px solid var(--sl-color-border); border-radius: 999px; color: inherit; font-weight: 600; text-decoration: none; }
+.cta:hover { border-color: var(--sl-color-accent); }
+.cta-primary { background: var(--sl-color-accent); border-color: var(--sl-color-accent); color: var(--sl-color-on-accent); }
+.brand { display: flex; align-items: center; gap: .6rem; color: inherit; font-size: 1.25rem; font-weight: 800; text-decoration: none; }
+.shots { display: grid; gap: 1.5rem; margin-top: 2rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+.shot img { display: block; width: 100%; height: auto; }
+.sl-browser-frame.shot > div { padding: 0; }
+.sl-code-box pre { white-space: pre-wrap; word-break: break-word; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
