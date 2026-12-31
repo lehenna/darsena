@@ -8,6 +8,11 @@ import { Topic } from './help.tsx';
 import { KIND_LABEL } from './status.tsx';
 import { useLoad } from './useLoad.ts';
 
+function accountLabel(c: Connection) {
+  if (c.own) return 'Acceso propio';
+  return c.kind === 'blobgate' ? 'Sin token' : 'Cuenta principal';
+}
+
 export function ConnectionsTab({ appId, components, environment, kind, canEdit }: {
   appId: string; components: ComponentDetail[]; environment: string; kind?: string; canEdit: boolean;
 }) {
@@ -21,12 +26,16 @@ export function ConnectionsTab({ appId, components, environment, kind, canEdit }
   const blobgate = kind === 'blobgate';
   const available = blobgate ? data.available.filter((s) => s.kind === 'postgres') : data.available;
   const target = available.find((s) => s.appId === picked) ?? available[0];
-  const account = (c: Connection) => <Chip tone={c.own ? 'ok' : 'warn'}>{c.own ? 'Acceso propio' : c.kind === 'blobgate' ? 'Sin token' : 'Cuenta principal'}</Chip>;
+  const account = (c: Connection) => <Chip tone={c.own ? 'ok' : 'warn'}>{accountLabel(c)}</Chip>;
+  const emptyTitle = (fromService: boolean) => {
+    if (fromService) return 'Todavía no lo usa nadie';
+    return blobgate ? 'Usa su base SQLite' : 'No está conectada a nada';
+  };
 
   const connectionList = (title: string, list: Connection[], fromService = false) => (
     <Panel title={title}>
       {list.length === 0 ? (
-        <Empty title={fromService ? 'Todavía no lo usa nadie' : blobgate ? 'Usa su base SQLite' : 'No está conectada a nada'}>
+        <Empty title={emptyTitle(fromService)}>
           {fromService && <span>Conéctalo desde la pestaña Conexiones de cada app.</span>}
         </Empty>
       ) : (

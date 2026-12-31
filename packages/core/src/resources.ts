@@ -48,8 +48,10 @@ export async function listResources(deps: Deps, actor: User): Promise<Record<Res
   const [foundVolumes, foundNetworks, images, used] = await Promise.all([
     deps.resources.volumes(), deps.resources.networks(), deps.docker.images(), deps.docker.usedImages(),
   ]);
-  const kept = (name: string, map: Map<string, string>) =>
-    isPanel(name) ? 'el panel' : SYSTEM_NETWORKS.has(name) ? 'Docker' : map.get(name);
+  const kept = (name: string, map: Map<string, string>) => {
+    if (isPanel(name)) return 'el panel';
+    return SYSTEM_NETWORKS.has(name) ? 'Docker' : map.get(name);
+  };
   return {
     volumes: foundVolumes.map((v) => ({ id: v.name, name: v.name, users: v.users, keptBy: kept(v.name, volumes) })),
     networks: foundNetworks.map((n) => ({ id: n.id, name: n.name, users: n.users, keptBy: kept(n.name, networks) })),

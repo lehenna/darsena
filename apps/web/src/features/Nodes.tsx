@@ -15,9 +15,11 @@ export function Nodes({ me }: { me: Member }) {
   const owner = me.role === 'super_admin';
   if (!data) return error ? <Notice tone="danger">{error}</Notice> : <Loading />;
 
-  const state = (n: ClusterNode) => (
-    !n.ready ? <Chip tone="bad">Sin respuesta</Chip> : n.availability === 'drain' ? <Chip tone="warn">Vaciado</Chip> : <Chip tone="ok">Activo</Chip>
-  );
+  const state = (n: ClusterNode) => {
+    if (!n.ready) return <Chip tone="bad">Sin respuesta</Chip>;
+    if (n.availability === 'drain') return <Chip tone="warn">Vaciado</Chip>;
+    return <Chip tone="ok">Activo</Chip>;
+  };
   const action = (n: ClusterNode) => {
     if (!owner || n.local) return null;
     if (!n.ready) return <Button intent="danger" onClick={() => void act(() => api('DELETE', `/nodes/${n.id}`))}>Quitar</Button>;

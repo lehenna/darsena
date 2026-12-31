@@ -182,9 +182,14 @@ async function perform(deps: Deps, job: Job, run: JobRun): Promise<Outcome> {
   const path = [s3.prefix.replace(/^\/+|\/+$/g, ''), service.name, `${stamp}-${run.id.slice(0, 6)}.${extension}`].filter(Boolean).join('/');
   const result = await runner.backup({ ...base, command, upload: { url: objectUrl(s3, path), token: s3.token } });
   if (!result.ok) return result;
-  const expiresAt = retention.kind === 'for' ? new Date(now().getTime() + milliseconds(retention)).toISOString()
-    : retention.kind === 'until' ? untilEnd(retention.date).toISOString() : undefined;
-  return { ...result, objectPath: path, expiresAt };
+  return { ...result, objectPath: path, expiresAt: expiryOf(retention, now()) };
+}
+
+type Retention = Extract<JobTask, { type: 'backup' }>['retention'];
+
+function expiryOf(retention: Retention, now: Date) {
+  if (retention.kind === 'for') return new Date(now.getTime() + milliseconds(retention)).toISOString();
+  return retention.kind === 'until' ? untilEnd(retention.date).toISOString() : undefined;
 }
 
 const running = new Set<string>();

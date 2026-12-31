@@ -1,4 +1,4 @@
-import type { ComponentDetail, EnvironmentDef, Job } from '@deploy/contracts';
+import type { ComponentDetail, EnvironmentDef, Job, JobRun } from '@deploy/contracts';
 import { Badge, Button, DataTable, Empty, Loading, Log, Modal, More, Muted, Notice, Panel, Row } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
@@ -10,13 +10,25 @@ const UNIT = { minutes: 'min', hours: 'h', days: 'días' };
 const STATE = { running: ['En curso', 'warning'], succeeded: ['Correcta', 'success'], failed: ['Falló', 'danger'] } as const;
 const when = (date: string) => new Date(date).toLocaleString();
 
+type Retention = Extract<Job['task'], { type: 'backup' }>['retention'];
+
+function keeps(retention: Retention) {
+  if (retention.kind === 'forever') return 'sin vencimiento';
+  if (retention.kind === 'for') return `se guarda ${retention.amount} ${UNIT[retention.unit]}`;
+  return `vence el ${retention.date}`;
+}
+
 function describe({ schedule, task }: Job) {
   const often = schedule.kind === 'every' ? `cada ${schedule.amount} ${UNIT[schedule.unit]}` : `a diario a las ${schedule.time} UTC`;
   if (task.type === 'http') return `${task.method} ${task.url} · ${often}`;
   if (task.type === 'command') return `Comando · ${often}`;
-  const keep = task.retention.kind === 'forever' ? 'sin vencimiento'
-    : task.retention.kind === 'for' ? `se guarda ${task.retention.amount} ${UNIT[task.retention.unit]}` : `vence el ${task.retention.date}`;
-  return `Backup ${task.preset} · ${often} · ${keep}`;
+  return `Backup ${task.preset} · ${often} · ${keeps(task.retention)}`;
+}
+
+function artifact(run: JobRun) {
+  if (!run.objectPath) return '—';
+  if (run.deletedAt) return 'Vencida y borrada';
+  return <>{run.objectPath}{run.expiresAt && <Muted>vence {when(run.expiresAt)}</Muted>}</>;
 }
 
 export function JobsTab({ component, environment, canEdit, canRun, phrase }: {
@@ -63,8 +75,7 @@ export function JobsTab({ component, environment, canEdit, canRun, phrase }: {
                   cells: [
                     when(run.startedAt),
                     <Badge tone={STATE[run.status][1]}>{STATE[run.status][0]}</Badge>,
-                    !run.objectPath ? '—' : run.deletedAt ? 'Vencida y borrada'
-                      : <>{run.objectPath}{run.expiresAt && <Muted>vence {when(run.expiresAt)}</Muted>}</>,
+                    artifact(run),
                     <Row>
                       <Button onClick={() => setLog(run.log)}>Salida</Button>
                       {canEdit && job.task.type === 'backup' && job.task.preset !== 'redis' && run.objectPath && !run.deletedAt && (

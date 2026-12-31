@@ -1,5 +1,5 @@
 import type { ApiScope, ApiToken } from '@deploy/contracts';
-import { Badge, Button, DataTable, Empty, Form, IconButton, Loading, Modal, More, Muted, Notice, PageHeader, SelectField, TextField, type Tone } from '@deploy/ui';
+import { Badge, Button, DataTable, Empty, Form, IconButton, Listed, Modal, More, Muted, Notice, PageHeader, SelectField, TextField, type Tone } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -31,9 +31,9 @@ export function ApiTokens() {
       <PageHeader title={PLACES.tokens.name} term={PLACES.tokens.term} subtitle="Para que otra aplicación consulte o maneje este panel."
         actions={<Button intent="primary" onClick={() => setCreating(true)}>Crear token</Button>} />
       {error && !creating && <Notice tone="danger">{error}</Notice>}
-      {!data ? <Loading /> : data.length === 0 ? <Empty title="Todavía no tienes tokens" /> : (
+      <Listed items={data} empty={<Empty title="Todavía no tienes tokens" />}>{(items) => (
         <DataTable caption="Tokens de API" columns={['Nombre', 'Alcance', 'Último uso', 'Caduca', '']}
-          rows={data.map((token) => ({
+          rows={items.map((token) => ({
             id: token.id,
             cells: [
               token.name,
@@ -43,7 +43,7 @@ export function ApiTokens() {
               <IconButton icon="remove" intent="danger" label={`Revocar ${token.name}`} onClick={() => setRevoking(token)} />,
             ],
           }))} />
-      )}
+      )}</Listed>
       <More summary="Cómo se usa">
         <Muted>Envía el token en la cabecera de cada petición a la API del panel:</Muted>
         <code className="ui-wrap">{`curl -H "Authorization: Bearer dsn_..." ${location.origin}/api/v1/apps`}</code>

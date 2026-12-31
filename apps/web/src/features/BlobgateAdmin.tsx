@@ -22,28 +22,34 @@ export function BlobgateAdmin({ appId, environment }: { appId: string; environme
     </Form>
   );
 
+  const detail = () => {
+    if (!data) return !error && <Loading />;
+    if (!data.configured) return (
+      <>
+        <Muted>Sin esto, las apps conectadas solo reciben la dirección y el espacio y el token se crean a mano en Blobgate.</Muted>
+        {form}
+      </>
+    );
+    return (
+      <>
+        <Row>
+          <Button href={data.url}>Abrir Blobgate</Button>
+          <Button intent="danger" onClick={() => void act(() => api('DELETE', path))}>Olvidar token</Button>
+        </Row>
+        <Muted>Buckets: {data.buckets.map((b) => b.name).join(', ') || 'ninguno todavía; añádelo en Blobgate.'}</Muted>
+        {data.spaces.length > 0 && (
+          <DataTable caption="Espacios de Blobgate" columns={['Espacio', 'Estado']}
+            rows={data.spaces.map((s) => ({ id: s.slug, cells: [s.name, <Chip tone={s.active ? 'ok' : 'warn'}>{s.active ? 'Activo' : 'Desactivado'}</Chip>] }))} />
+        )}
+        <More summary="Cambiar la dirección o el token">{form}</More>
+      </>
+    );
+  };
+
   return (
     <Panel title="Administrar este Blobgate" status={data?.configured && <Chip tone="ok">Conectado</Chip>}>
       {error && <Notice tone="danger">{error}</Notice>}
-      {!data ? !error && <Loading /> : !data.configured ? (
-        <>
-          <Muted>Sin esto, las apps conectadas solo reciben la dirección y el espacio y el token se crean a mano en Blobgate.</Muted>
-          {form}
-        </>
-      ) : (
-        <>
-          <Row>
-            <Button href={data.url}>Abrir Blobgate</Button>
-            <Button intent="danger" onClick={() => void act(() => api('DELETE', path))}>Olvidar token</Button>
-          </Row>
-          <Muted>Buckets: {data.buckets.map((b) => b.name).join(', ') || 'ninguno todavía; añádelo en Blobgate.'}</Muted>
-          {data.spaces.length > 0 && (
-            <DataTable caption="Espacios de Blobgate" columns={['Espacio', 'Estado']}
-              rows={data.spaces.map((s) => ({ id: s.slug, cells: [s.name, <Chip tone={s.active ? 'ok' : 'warn'}>{s.active ? 'Activo' : 'Desactivado'}</Chip>] }))} />
-          )}
-          <More summary="Cambiar la dirección o el token">{form}</More>
-        </>
-      )}
+      {detail()}
     </Panel>
   );
 }

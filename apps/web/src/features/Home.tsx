@@ -39,6 +39,18 @@ export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
   const admin: Section[] = ['nodes', 'resources', 'domains', 'environments', 'members', 'audit', 'tokens', 'settings'];
   const pages = { nodes: <Nodes me={me} />, resources: <Resources me={me} />, domains: <Domains />, environments: <Environments />, members: <Members me={me} />, audit: <Audit />, tokens: <ApiTokens />, settings: <Settings me={me} /> };
 
+  const page = () => {
+    if (section === 'guide') return <Guide />;
+    if (section === 'home' && !appId) return (
+      <Overview canEdit={manager} environment={environment} onEnvironment={setEnvironment}
+        onOpen={(project, app) => { setSection('projects'); open(project, app); }} />
+    );
+    if (section !== 'projects' && section !== 'home' && manager) return pages[section];
+    if (appId) return <AppView key={appId} id={appId} me={me} onBack={(project) => open(project)} />;
+    if (projectId) return <ProjectView key={projectId} id={projectId} canEdit={manager} onBack={() => open()} onOpen={(app) => open(projectId, app)} />;
+    return <Projects canEdit={manager} onOpen={(id) => open(id)} />;
+  };
+
   return (
     <Shell
       brand="Dársena"
@@ -46,18 +58,7 @@ export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
         onSignOut={() => void api('POST', '/auth/logout').finally(onSignOut)} />}
       nav={(['home', 'projects', ...(manager ? admin : []), 'guide'] as Section[]).map(item)}
     >
-      {section === 'guide' ? <Guide /> : section === 'home' && !appId ? (
-        <Overview canEdit={manager} environment={environment} onEnvironment={setEnvironment}
-          onOpen={(project, app) => { setSection('projects'); open(project, app); }} />
-      ) : section !== 'projects' && section !== 'home' && manager ? (
-        pages[section]
-      ) : appId ? (
-        <AppView key={appId} id={appId} me={me} onBack={(project) => open(project)} />
-      ) : projectId ? (
-        <ProjectView key={projectId} id={projectId} canEdit={manager} onBack={() => open()} onOpen={(app) => open(projectId, app)} />
-      ) : (
-        <Projects canEdit={manager} onOpen={(id) => open(id)} />
-      )}
+      {page()}
     </Shell>
   );
 }

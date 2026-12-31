@@ -24,7 +24,7 @@ export function Button(props: {
   children: ReactNode; intent?: 'primary' | 'quiet' | 'danger'; submit?: boolean;
   loading?: boolean; disabled?: boolean; href?: string; onClick?: () => void;
 }) {
-  const variant = props.intent === 'primary' ? 'accent' : props.intent === 'danger' ? 'danger' : 'outline';
+  const variant = ({ primary: 'accent', danger: 'danger', quiet: 'outline' } as const)[props.intent ?? 'quiet'];
   return (
     <SlButton variant={variant} size="md" type={props.submit ? 'submit' : 'button'} busy={props.loading}
       disabled={props.disabled || props.loading} href={props.href} onClick={props.onClick}>
@@ -299,3 +299,10 @@ export const Toggle = ({ pressed, onClick, children }: { pressed: boolean; onCli
 export const SearchField = ({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) => (
   <input className="ui-search" type="search" aria-label={label} placeholder={`${label}…`} value={value} onChange={(e) => onChange(e.target.value)} />
 );
+
+/** Una lista que llega del servidor: cargando, vacía o con contenido. Si la carga falló, el aviso ya lo dice. */
+export function Listed<T>({ items, failed, empty, children }: { items: T[] | undefined; failed?: boolean; empty: ReactNode; children: (items: T[]) => ReactNode }) {
+  if (!items) return failed ? null : <Loading />;
+  if (items.length === 0) return empty;
+  return children(items);
+}
