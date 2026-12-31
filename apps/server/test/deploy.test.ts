@@ -33,6 +33,7 @@ function setup(over: Partial<NewComponent> = {}) {
     builder: infra.builder,
     runner: infra.runner,
     panelSnapshot: () => new Uint8Array([1]),
+    blobgate: infra.blobgate,
     certificates: infra.certificates,
     github: { commitOf: async () => 'abc123', cloneToken: async () => 'clone-secreto' } as unknown as Deps['github'],
   };

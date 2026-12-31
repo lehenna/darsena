@@ -65,6 +65,14 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
     snapshot: (to) => run('VACUUM INTO ?', to),
     auditLog: (limit) => db.prepare('SELECT a.*, u.login FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ?').all(limit)
       .map((r) => ({ at: String(r.at), login: r.login === null ? undefined : String(r.login), action: String(r.action), target: String(r.target) })),
+    secretSetting(key) {
+      const row = one('SELECT value_enc FROM settings WHERE key = ?', key);
+      return row && box.open(row.value_enc as Uint8Array, `settings:${key}`);
+    },
+    saveSecretSetting(key, value) {
+      if (value === undefined) return run('DELETE FROM settings WHERE key = ?', key);
+      run('INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value_enc = excluded.value_enc', key, box.seal(value, `settings:${key}`));
+    },
     panelBackup() {
       const row = one("SELECT value_enc FROM settings WHERE key = 'panel_backup'");
       return row && JSON.parse(box.open(row.value_enc as Uint8Array, 'settings:panel_backup'));

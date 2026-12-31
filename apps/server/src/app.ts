@@ -15,7 +15,7 @@ import {
 const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 422 | 502> = {
   invalid_token: 403, already_initialized: 409, not_initialized: 409, invalid_app: 422,
   not_allowed: 403, claim_required: 403, forbidden: 403, not_found: 404, conflict: 409, value_required: 422, github_error: 502,
-  confirmation_required: 422, image_missing: 422, docker_error: 502, domain_not_allowed: 422, invalid_config: 422,
+  confirmation_required: 422, image_missing: 422, docker_error: 502, domain_not_allowed: 422, invalid_config: 422, blobgate_error: 502,
 };
 
 export function createApp(deps: Deps, options: { publicUrl: string }) {

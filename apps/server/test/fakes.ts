@@ -1,3 +1,4 @@
+import { DomainError, type BlobgateGateway } from '@deploy/core';
 import { DEPLOYMENT_LABEL, type Builder, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
 
 /** Docker y registro en memoria; las pruebas mueven su estado. */
@@ -60,5 +61,23 @@ export function fakeInfra() {
     inspect: () => ({ names: ['example.com', '*.example.com'], expiresAt: '2041-01-01T00:00:00.000Z' }),
     publish: (list) => void published.splice(0, published.length, ...list.map((c) => c.name)),
   };
-  return { cluster, placed, certificates, published, docker, registry, builder, builds, runner, tasks, services, state };
+  const spaces: { slug: string; name: string; active: boolean }[] = [];
+  const spaceUsers: { id: number; username: string; apiOnly: boolean }[] = [];
+  const blobgate: BlobgateGateway = {
+    async call<T>(access: { url: string; token: string }, method: string, path: string, body?: object) {
+      if (!access.token.startsWith('bga_valido')) throw new DomainError('blobgate_error', 'Blobgate: The token is not valid or has expired.');
+      const input = body as { slug: string; username: string };
+      const reply = (value: unknown) => value as T;
+      if (method === 'GET') return reply(path === '/buckets' ? [{ id: 1, name: 'OVH' }] : path === '/apps' ? spaces : spaceUsers);
+      if (method === 'DELETE') return reply(void spaceUsers.splice(spaceUsers.findIndex((u) => path === `/users/${u.id}`), 1));
+      if (path === '/apps') return reply(void spaces.push({ slug: input.slug, name: input.slug, active: true }));
+      if (path === '/users') {
+        const user = { id: spaceUsers.length + 2, username: input.username, apiOnly: true };
+        spaceUsers.push(user);
+        return reply({ id: user.id });
+      }
+      return reply(path.endsWith('/tokens') ? { token: 'bg_token-de-la-app' } : undefined);
+    },
+  };
+  return { blobgate, spaces, spaceUsers, cluster, placed, certificates, published, docker, registry, builder, builds, runner, tasks, services, state };
 }

@@ -227,7 +227,17 @@ export const connectSchema = z.object({
   account: z.enum(['own', 'admin']).default('own'),
   environment: slug,
   variable: z.string().trim().max(64).regex(/^[A-Z_][A-Z0-9_]*$/, 'Nombre de variable no válido').optional(),
+  bucketId: z.coerce.number().int().positive().optional(),
 });
+export const blobgateAccessSchema = z.object({
+  url: z.string().trim().max(300).regex(/^https?:\/\/[^\s?#]+$/, 'Escribe la dirección del panel de Blobgate, con http:// o https://'),
+  token: z.string().trim().regex(/^bga_[\w-]{20,200}$/, 'Es un token de gestión: empieza por bga_'),
+});
+export interface BlobgateSummary {
+  configured: boolean; url?: string;
+  buckets: { id: number; name: string }[];
+  spaces: { slug: string; name: string; active: boolean }[];
+}
 export type AppState = 'ok' | 'degraded' | 'down' | 'progress' | 'failed' | 'stopped' | 'none';
 export interface AppCard {
   id: string; slug: string; kind?: string; repo: string; status: AppState; running: number; desired: number;

@@ -1,3 +1,4 @@
+import { blobgateAccess, provisionSpace, removeSpaceUser } from './blobgate.ts';
 import { canSee, requireApp, requireComponent, requireEnvironment, requireRole } from './access.ts';
 import { registryAuth, refresh } from './deploy.ts';
 import { DomainError, type Environment, type Link, type ServiceSpec, type User } from './domain.ts';
@@ -30,6 +31,11 @@ export function connectionsFor(deps: Deps, componentId: string, environment: Env
     if (!service) continue;
     const login: Login = link.account ?? service.template.admin(variables(deps, service.component.id, environment));
     env[link.variable] = service.template.connection.url(service.alias, login);
+    // Con Blobgate, la "base" de la cuenta es el espacio de la app y la clave, su token.
+    if (service.kind === 'blobgate' && link.account) {
+      env.BLOBGATE_APP = link.account.database;
+      env.BLOBGATE_TOKEN = link.account.password;
+    }
     const name = serviceNetwork(deps, service.app.id, environment);
     networks.set(name, { name });
   }
@@ -48,6 +54,8 @@ export interface NewLink {
   variable?: string;
   /** "own": usuario y base propios de esta app. "admin": la cuenta principal (datos que ya existían). */
   account?: 'own' | 'admin';
+  /** Solo con Blobgate: dónde guardar los archivos si hay varios buckets. */
+  bucketId?: number;
 }
 
 export async function connect(deps: Deps, actor: User, input: NewLink) {
@@ -67,6 +75,12 @@ export async function connect(deps: Deps, actor: User, input: NewLink) {
   }
 
   let account: Link['account'];
+  const access = service.kind === 'blobgate' ? blobgateAccess(deps, service.app.id, input.environment) : undefined;
+  if (access) {
+    const project = deps.store.project(app.projectId)!;
+    const slug = accountName(deps, [project.slug, app.slug, component.name, input.environment]).replaceAll('_', '-');
+    account = { user: slug, database: slug, password: await provisionSpace(deps, access, slug, input.bucketId) };
+  }
   if (input.account !== 'admin' && service.template.provision) {
     const [latest] = deps.store.deployments(service.app.id, input.environment, 1);
     const live = latest && (await refresh(deps, latest));
@@ -97,11 +111,14 @@ function touch({ store }: Deps, componentId: string, environment: Environment) {
 }
 
 /** El usuario y su base se quedan en el servicio: desconectar no borra datos. */
-export function disconnect(deps: Deps, actor: User, id: string) {
+export async function disconnect(deps: Deps, actor: User, id: string) {
   requireRole(actor, 'admin');
   const link = deps.store.links().find((l) => l.id === id);
   if (!link) throw new DomainError('not_found', 'La conexión no existe.');
   requireComponent(deps, actor, link.componentId);
+  const access = serviceInfo(deps, link.serviceAppId)?.kind === 'blobgate' ? blobgateAccess(deps, link.serviceAppId, link.environment) : undefined;
+  // Su token deja de valer; si Blobgate no responde, la conexión no se quita.
+  if (access && link.account) await removeSpaceUser(deps, access, link.account.user);
   deps.store.deleteLink(id);
   touch(deps, link.componentId, link.environment);
   deps.store.audit(deps.now().toISOString(), actor.id, 'service.disconnected', link.variable);

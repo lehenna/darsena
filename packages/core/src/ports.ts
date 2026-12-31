@@ -1,5 +1,5 @@
 import type {
-  ApiToken,
+  ApiToken, BlobgateAccess,
   App, Component, ComponentConfig, Deployment, Domain, Environment, EnvironmentDef, EnvVar, GitHubApp, GitHubIdentity, Job,
   JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, ServiceSpec, ServiceStatus, User,
 } from './domain.ts';
@@ -163,6 +163,10 @@ export interface Store extends CatalogStore {
   audit(at: string, userId: string | undefined, action: string, target: string): void;
   auditLog(limit: number): AuditEntry[];
 
+  /** Valores sueltos que se guardan cifrados; con undefined se borran. */
+  secretSetting(key: string): string | undefined;
+  saveSecretSetting(key: string, value: string | undefined): void;
+
   panelBackup(): PanelBackup | undefined;
   savePanelBackup(backup: PanelBackup): void;
 }
@@ -199,7 +203,13 @@ export interface Certificates {
   publish(certificates: { name: string; certificate: string; privateKey: string }[]): void;
 }
 
+export interface BlobgateGateway {
+  /** Lanza blobgate_error si no responde o rechaza la petición. "path" empieza tras /api. */
+  call<T = unknown>(access: BlobgateAccess, method: string, path: string, body?: object): Promise<T>;
+}
+
 export interface Deps {
+  blobgate: BlobgateGateway;
   certificates: Certificates;
   store: Store;
   tokens: Tokens;

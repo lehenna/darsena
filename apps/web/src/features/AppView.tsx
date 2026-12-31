@@ -52,7 +52,7 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
         <DeployTab key={environment.slug} app={data} environment={environment} phrase={phrase}
           canDeploy={admin || (operate && environment.deployRole === 'deployer')} canReadLog={operate} />
       )}
-      {section === 'links' && <ConnectionsTab key={environment.slug} appId={data.id} components={data.components} environment={environment.slug} service={service} canEdit={admin} />}
+      {section === 'links' && <ConnectionsTab key={environment.slug} appId={data.id} components={data.components} environment={environment.slug} kind={service ? data.repo.slice('service:'.length) : undefined} canEdit={admin} />}
       {section === 'deploy' && <Topic id="deploy" />}
       {section === 'vars' && operate && <Topic id="vars" />}
       {section === 'jobs' && operate && <Topic id="jobs" />}

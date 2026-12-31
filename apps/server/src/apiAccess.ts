@@ -3,7 +3,7 @@ import type { ApiScope } from '@deploy/core';
 // Lo que un token nunca hace, sea cual sea su alcance: dar accesos a personas o a
 // programas, y cambiar dónde van las copias y credenciales del propio panel.
 const NEVER: RegExp[] = [/^\/(members|tokens|auth)(\/|$)/, /^\/nodes\/join$/];
-const NEVER_WRITE: RegExp[] = [/^\/settings(\/|$)/];
+const NEVER_WRITE: RegExp[] = [/^\/settings(\/|$)/, /^\/apps\/[^/]+\/[^/]+\/blobgate$/];
 
 /** Poner en marcha lo que ya está configurado. */
 const DEPLOY: RegExp[] = [

@@ -3,7 +3,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { secretBox, tokens } from '@deploy/adapter-crypto';
 import { sqliteStore } from '@deploy/adapter-db';
-import { issueBootstrapToken, type Deps, type GitHubIdentity } from '@deploy/core';
+import { connectionsFor, issueBootstrapToken, type Deps, type GitHubIdentity } from '@deploy/core';
 import { createApp } from '../src/app.ts';
 import { fakeInfra } from './fakes.ts';
 import { loadConfig } from '../src/config.ts';
@@ -20,6 +20,7 @@ function harness() {
     builder: infra.builder,
     runner: infra.runner,
     panelSnapshot: () => new Uint8Array([1]),
+    blobgate: infra.blobgate,
     certificates: infra.certificates,
     store: sqliteStore(':memory:', secretBox(randomBytes(32))),
     tokens,
@@ -242,4 +243,36 @@ test('tokens de API: alcance, caducidad y lo que nunca pueden', async () => {
   assert.equal(await call(read.value, 'GET', '/projects'), 401);
   deps.now = () => new Date(Date.now() + 31 * 86_400_000);
   assert.equal(await call(full.value, 'GET', '/projects'), 401);
+});
+
+test('conectar una app a Blobgate crea su espacio y su token, y desconectar lo retira', async () => {
+  const { deps, infra, browser, login } = harness();
+  const owner = browser();
+  await owner('POST', '/setup', form(issueBootstrapToken(deps)!));
+  await login(owner, 'ana');
+  const project = (await (await owner('POST', '/projects', { slug: 'acme', name: 'Acme' })).json()) as { id: string };
+  const service = async (input: object) => (await (await owner('POST', `/projects/${project.id}/services`, { environment: 'quality', ...input })).json()) as { id: string };
+  const files = await service({ kind: 'blobgate', slug: 'files', version: '0.3.0', masterKey: 'x'.repeat(32) });
+  const consumer = await service({ kind: 'redis', slug: 'web', version: '7-alpine' });
+  const componentId = deps.store.components(consumer.id)[0]!.id;
+  const access = `/apps/${files.id}/quality/blobgate`;
+
+  assert.equal((await owner('PUT', access, { url: 'http://blob.test', token: `bga_${'malo'.repeat(8)}` })).status, 502);
+  assert.equal((await owner('PUT', access, { url: 'http://blob.test', token: `bga_valido${'x'.repeat(30)}` })).status, 204);
+  const summary = await (await owner('GET', access)).text();
+  assert.match(summary, /"OVH"/);
+  assert.doesNotMatch(summary, /bga_/);
+
+  const connected = await owner('POST', '/connections', { componentId, serviceAppId: files.id, environment: 'quality' });
+  assert.equal(connected.status, 201);
+  assert.equal(infra.spaces.length, 1);
+  const env = connectionsFor(deps, componentId, 'quality').env;
+  assert.equal(env.BLOBGATE_APP, infra.spaces[0]!.slug);
+  assert.equal(env.BLOBGATE_TOKEN, 'bg_token-de-la-app');
+  assert.match(env.BLOBGATE_API!, /:2563$/);
+
+  const { uses } = (await (await owner('GET', `/apps/${consumer.id}/quality/connections`)).json()) as { uses: { id: string }[] };
+  assert.equal((await owner('DELETE', `/connections/${uses[0]!.id}`)).status, 204);
+  assert.equal(infra.spaceUsers.length, 0);
+  assert.equal(infra.spaces.length, 1, 'los archivos se quedan');
 });

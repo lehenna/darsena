@@ -99,7 +99,8 @@ export const SERVICES: Record<ServiceKind, Template> = {
   // Sus archivos viven en el bucket S3; aquí solo su base SQLite, que admite una sola réplica.
   blobgate: {
     label: 'Blobgate',
-    versions: ['0.2.0'],
+    // La administración desde el panel necesita la 0.3.0.
+    versions: ['0.3.0', '0.2.0'],
     component: () => ({ name: 'app', image: 'ghcr.io/lehenna/blobgate', internalPort: 2562, volumePath: '/data', sharedNetwork: true, stopGraceSeconds: 30 }),
     variables: (v) => [
       secret('BLOBGATE_MASTER_KEY', v.masterKey), secret('BLOBGATE_ADMIN_PASSWORD', v.password),

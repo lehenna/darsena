@@ -52,6 +52,9 @@ export interface EnvironmentDef {
 export type ApiScope = 'read' | 'deploy' | 'full';
 export interface ApiToken { id: string; userId: string; name: string; scope: ApiScope; createdAt: string; expiresAt?: string; lastUsedAt?: string }
 
+/** Cómo administra el panel un Blobgate: su dirección y un token de gestión. */
+export interface BlobgateAccess { url: string; token: string }
+
 export interface Project { id: string; slug: string; name: string }
 export interface App { id: string; projectId: string; slug: string; repo: string }
 /** release: imagen publicada por cada release. build: la construye el panel. fixed: etiqueta fija (bases de datos). */
@@ -218,7 +221,7 @@ export interface JobRun {
 export type ErrorCode =
   | 'invalid_token' | 'already_initialized' | 'not_initialized' | 'invalid_app'
   | 'not_allowed' | 'claim_required' | 'forbidden' | 'not_found' | 'conflict' | 'value_required' | 'github_error'
-  | 'confirmation_required' | 'image_missing' | 'docker_error' | 'domain_not_allowed' | 'invalid_config';
+  | 'confirmation_required' | 'image_missing' | 'docker_error' | 'domain_not_allowed' | 'invalid_config' | 'blobgate_error';
 
 export class DomainError extends Error {
   code: ErrorCode;

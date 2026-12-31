@@ -2,12 +2,12 @@ import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import {
   appSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
-  envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
+  blobgateAccessSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
 } from '@deploy/contracts';
 import {
   addComponent, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
-  joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
+  blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
   updateConfig, updateRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
 } from '@deploy/core';
 
@@ -91,8 +91,18 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
   api.get('/apps/:id/:environment/connections', (c) =>
     c.json(listConnections(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
   api.post('/connections', async (c) => c.json(await connect(deps, c.get('user'), await body(c, connectSchema)), 201));
-  api.delete('/connections/:id', (c) => {
-    disconnect(deps, c.get('user'), c.req.param('id'));
+  api.delete('/connections/:id', async (c) => {
+    await disconnect(deps, c.get('user'), c.req.param('id'));
+    return c.body(null, 204);
+  });
+  api.get('/apps/:id/:environment/blobgate', async (c) =>
+    c.json(await blobgateSummary(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
+  api.put('/apps/:id/:environment/blobgate', async (c) => {
+    await saveBlobgateAccess(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), await body(c, blobgateAccessSchema));
+    return c.body(null, 204);
+  });
+  api.delete('/apps/:id/:environment/blobgate', (c) => {
+    removeBlobgateAccess(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')));
     return c.body(null, 204);
   });
   api.get('/github/inspect', async (c) => c.json(await inspectRepo(deps, c.get('user'), c.req.query('repo') ?? '')));
