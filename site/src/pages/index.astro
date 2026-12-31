@@ -1,0 +1,79 @@
+---
+import { Arches, BrowserFrame, CodeBox, FeatureCard, Footer, Grid, Kicker, Navbar, Section, ThemeToggle, Timeline } from '@sillarui/astro';
+import { Image } from 'astro:assets';
+import connections from '../assets/connections.png';
+import logs from '../assets/logs.png';
+import map from '../assets/map.png';
+import { docs, features, install, repo, steps } from '../content';
+import Layout from '../layouts/Layout.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const demo = `${base}demo/`;
+const nav = [
+  { label: 'Features', href: '#features' },
+  { label: 'How it works', href: '#how' },
+  { label: 'Install', href: '#install' },
+  { label: 'GitHub', href: repo, icon: 'external' },
+];
+const shots = [
+  { image: connections, alt: 'Connections of a Blobgate service in Dársena' },
+  { image: logs, alt: 'Live logs of an app, colored by level' },
+];
+---
+
+<Layout title="Dársena: deploy your apps on your own servers" description="Self-hosted deployment panel for Docker Swarm: GitHub releases, databases ready to use and private access over Tailscale.">
+  <Arches />
+  <Navbar items={nav}>
+    <a slot="brand" href={base} class="brand"><img src={`${base}favicon.svg`} alt="" width="32" height="32" /> Dársena</a>
+    <ThemeToggle slot="actions" />
+  </Navbar>
+
+  <main id="main">
+    <header class="wrap hero">
+      <Kicker>Self-hosted · Open source · MIT</Kicker>
+      <h1>Your apps, docked on <span>your own servers</span></h1>
+      <p class="lead">A panel to deploy from GitHub releases on Docker Swarm, with databases ready to use and nothing exposed to the internet.</p>
+      <div class="actions">
+        <a class="cta cta-primary" href={demo}>Try the demo</a>
+        <a class="cta" href="#install">Install it</a>
+      </div>
+      <p class="note">The demo runs entirely in your browser: nothing is deployed or sent anywhere. The panel speaks Spanish.</p>
+    </header>
+
+    <div class="wrap">
+      <BrowserFrame url="darsena.tail1234.ts.net" class="shot">
+        <Image src={map} alt="The map of an environment: services, apps and who uses what" widths={[640, 1152, 2304]} sizes="(min-width: 72rem) 70rem, 100vw" loading="eager" />
+      </BrowserFrame>
+
+      <Section id="features" eyebrow="01 / Features" title="From a release to a running app">
+        <Grid min="18rem">
+          {features.map((f) => <FeatureCard icon={f.icon} title={f.title}>{f.text}</FeatureCard>)}
+        </Grid>
+      </Section>
+
+      <Section id="how" eyebrow="02 / How it works" title="Three steps to your first deploy">
+        <Timeline items={steps.map((s, i) => ({ value: `Step ${i + 1}`, label: s.title, text: s.text }))} />
+        <div class="shots">
+          {shots.map((shot) => (
+            <BrowserFrame url="darsena.tail1234.ts.net" class="shot">
+              <Image src={shot.image} alt={shot.alt} widths={[640, 1152]} sizes="(min-width: 72rem) 35rem, 100vw" />
+            </BrowserFrame>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="install" eyebrow="03 / Install" title="One command on your server">
+        <p class="lead">You need a Linux server with Docker and Tailscale.</p>
+        <CodeBox text={install} />
+        <p class="actions">
+          <a class="cta" href={`${repo}/blob/main/docs/installation.md`}>Read the guide</a>
+          <a class="cta cta-primary" href={demo}>Try the demo first</a>
+        </p>
+      </Section>
+    </div>
+  </main>
+
+  <Footer items={docs} note="Dársena is free software, released under the MIT license.">
+    <span slot="brand">Dársena</span>
+  </Footer>
+</Layout>
