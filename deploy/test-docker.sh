@@ -18,6 +18,8 @@ echo '::endgroup::'
 
 echo '::group::Update and switch to Traefik'
 install 1
+# Shows who holds 80 or 443 if the installer refuses Traefik.
+sudo ss -ltnp || true
 install 2 '' '' 1 ci@example.com y
 panel /api/v1/setup/status
 docker service ls --format '{{.Name}}' | grep -x darsena_traefik
