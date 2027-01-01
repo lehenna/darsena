@@ -3,6 +3,7 @@ import { Button, Cards, CardButton, Form, formatList, Loading, Modal, Muted, Not
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { componentFrom, ComponentFields } from './ComponentFields.tsx';
+import { ProjectForm } from './ProjectForm.tsx';
 import { NewService } from './Services.tsx';
 import { KIND_LABEL } from './status.tsx';
 import { useLoad } from './useLoad.ts';
@@ -73,34 +74,32 @@ export function Add({ projectId, onClose, onCreated }: { projectId?: string; onC
   const projects = useLoad<Project[]>('/projects');
   const [project, setProject] = useState(projectId);
   const [what, setWhat] = useState<'repo' | 'service'>();
-  const [failure, setFailure] = useState<string>();
+  const [creating, setCreating] = useState(false);
   const chosen = project ?? projects.data?.[0]?.id;
 
   if (what === 'service') return <NewService projectId={chosen!} onClose={onClose} onCreated={(app) => onCreated(chosen!, app)} />;
   const content = () => {
     if (!projects.data) return <Loading />;
-    if (projects.data.length === 0) return (
-      <Form onSubmit={async (values) => {
-        try {
-          const created = await api<Project>('POST', '/projects', values);
+    const first = projects.data.length === 0;
+    if (first || creating) return (
+      <>
+        {first && <Muted>{t('Create a project first: it groups the apps of one product.')}</Muted>}
+        <ProjectForm onCreated={async (created) => {
           setProject(created.id);
           await projects.reload();
-        } catch (e) {
-          setFailure((e as Error).message);
-        }
-      }}>
-        <Muted>{t('Create a project first: it groups the apps of one product.')}</Muted>
-        <TextField name="name" label={t('Project name')} required />
-        <TextField name="slug" label={t('Identifier')} hint={t('Lowercase and hyphens; it cannot be changed')} required />
-        <div><Button intent="primary" submit>{t('Create project')}</Button></div>
-      </Form>
+          setCreating(false);
+        }} />
+      </>
     );
     if (what === 'repo') return <RepoForm projectId={chosen!} onCreated={(app) => onCreated(chosen!, app)} />;
     return (
       <>
         {!projectId && (
-          <SelectField name="project" label={t('In which project')} defaultValue={chosen} onChange={setProject}
-            options={projects.data.map((p) => ({ value: p.id, label: p.name }))} />
+          <>
+            <SelectField name="project" label={t('In which project')} defaultValue={chosen} onChange={setProject}
+              options={projects.data.map((p) => ({ value: p.id, label: p.name }))} />
+            <div><Button onClick={() => setCreating(true)}>{t('New project')}</Button></div>
+          </>
         )}
         <Cards>
           <CardButton title={t('From a repository')} detail={t('Your GitHub code: web, API, bot…')} onClick={() => setWhat('repo')} />
@@ -112,7 +111,6 @@ export function Add({ projectId, onClose, onCreated }: { projectId?: string; onC
 
   return (
     <Modal title={t('Add')} onClose={onClose}>
-      {failure && <Notice tone="danger">{failure}</Notice>}
       {content()}
     </Modal>
   );

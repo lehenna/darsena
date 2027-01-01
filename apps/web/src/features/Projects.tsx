@@ -1,12 +1,12 @@
 import type { Project } from '@deploy/contracts';
-import { Button, CardButton, Cards, Empty, Form, Listed, Modal, Notice, PageHeader, t, TextField } from '@deploy/ui';
+import { Button, CardButton, Cards, Empty, Listed, Modal, Notice, PageHeader, t } from '@deploy/ui';
 import { useState } from 'react';
-import { api } from '../api.ts';
 import { PLACES } from './glossary.ts';
+import { ProjectForm } from './ProjectForm.tsx';
 import { useLoad } from './useLoad.ts';
 
 export function Projects({ canEdit, onOpen }: { canEdit: boolean; onOpen: (id: string) => void }) {
-  const { data, error, act } = useLoad<Project[]>('/projects');
+  const { data, error, reload } = useLoad<Project[]>('/projects');
   const [creating, setCreating] = useState(false);
   const create = canEdit && <Button intent="primary" onClick={() => setCreating(true)}>{t('New project')}</Button>;
   return (
@@ -20,12 +20,7 @@ export function Projects({ canEdit, onOpen }: { canEdit: boolean; onOpen: (id: s
       )}</Listed>
       {creating && (
         <Modal title={t('New project')} onClose={() => setCreating(false)}>
-          {error && <Notice tone="danger">{error}</Notice>}
-          <Form onSubmit={async (values) => { if (await act(() => api('POST', '/projects', values))) setCreating(false); }}>
-            <TextField name="name" label={t('Name')} required />
-            <TextField name="slug" label={t('Identifier')} hint={t('Lowercase and hyphens; it cannot be changed')} required />
-            <div><Button intent="primary" submit>{t('Create')}</Button></div>
-          </Form>
+          <ProjectForm onCreated={async () => { await reload(); setCreating(false); }} />
         </Modal>
       )}
     </>
