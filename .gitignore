@@ -1,7 +1,8 @@
 node_modules/
 dist/
 .data/
-.claude/
+.claude/*
+!.claude/agents/
 .env
 .env.bak
 .env.tmp
