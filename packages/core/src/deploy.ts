@@ -1,5 +1,5 @@
 import { confirmAction, requireApp, requireEnvironment, requireRole } from './access.ts';
-import { DomainError, splitCommand, type App, type Component, type Deployment, type Environment, type RegistryAuth, type ServiceSpec, type User } from './domain.ts';
+import { DomainError, splitCommand, type App, type Component, type Deployment, type Environment, type EnvVar, type RegistryAuth, type ServiceSpec, type User } from './domain.ts';
 import { certificateFor, domainFor } from './domains.ts';
 import { backupBeforeDeploy, backupsBeforeDeploy } from './jobs.ts';
 import { connectionsFor, serviceAlias, serviceNetwork } from './links.ts';
@@ -74,11 +74,11 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
     // The component's own variables win over the shared ones, and both over the repository's.
     const variables = [...shared, ...store.envVars(component.id, environment)];
     const config = store.config(component.id, environment);
-    const args = { ...component.buildArgs, ...Object.fromEntries(variables.filter((v) => v.build).map((v) => [v.key, v.value])) };
+    const { args, secrets } = buildInputs(component, variables);
     const version = component.source === 'build' && component.versionFile
       ? await versionAt(deps, app.repo, component.versionFile, commit)
       : undefined;
-    const tag = imageTag(deps, app, component, environment, releaseTag ?? '', commit, args, version);
+    const tag = imageTag(deps, app, component, environment, releaseTag ?? '', commit, { ...args, ...secrets }, version);
     const digest = await registry.digest(component.image, tag, auth);
     if (!digest && component.source !== 'build') throw new DomainError('image_missing', 'The image {image} is not published.', { image: `${component.image}:${tag}` });
     if (!digest) {
@@ -89,7 +89,7 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
         componentIds: [component.id],
         request: {
           image: component.image, tag, repo: app.repo, ref: commit, dockerfile: component.dockerfile, context: component.context,
-          target: component.target, args,
+          target: component.target, args, secrets,
         },
       });
     }
@@ -135,6 +135,23 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
     });
   }
   return { services, revisions, builds, missing, ignored };
+}
+
+/** What a build variable becomes: an argument, or a secret if it is marked as one. */
+function buildInputs(component: Component, variables: EnvVar[]) {
+  const build = new Map(variables.filter((v) => v.build).map((v) => [v.key, v]));
+  const pick = (secret: boolean) => Object.fromEntries([...build.values()].filter((v) => v.secret === secret).map((v) => [v.key, v.value]));
+  const secrets = pick(true);
+  if (component.source === 'build') {
+    for (const [id, name] of Object.entries(component.buildSecrets ?? {})) {
+      const value = build.get(name)?.value;
+      if (value === undefined) {
+        throw new DomainError('value_required', '{component} needs the build variable {name} (Variables tab).', { component: component.name, name });
+      }
+      secrets[id] = value;
+    }
+  }
+  return { args: { ...component.buildArgs, ...pick(false) }, secrets };
 }
 
 async function versionAt(deps: Deps, repo: string, path: string, commit: string) {
@@ -291,7 +308,7 @@ async function prepareAndApply(deps: Deps, deployment: Deployment, repo: string,
   try {
     for (const { componentIds, request } of builds) {
       const gitToken = await github.cloneToken(appId, privateKey, repo);
-      secrets = [auth!.password, gitToken];
+      secrets = [auth!.password, gitToken, ...Object.values(request.secrets ?? {})];
       onLog(`==> Building ${request.image}:${request.tag}\n`);
       await builder.build({ ...request, cacheFrom, gitToken, auth: auth!, onLog });
       onLog(`\n==> Image published: ${request.image}:${request.tag}\n`);

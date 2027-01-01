@@ -120,6 +120,15 @@ function requirements(apps: [string, Entry][], databases: Database[]) {
   return needs;
 }
 
+/** "build.secrets" names them; the top-level "secrets" says which variable holds each one. */
+function buildSecrets(build: Entry | undefined, declared: Entry = {}) {
+  const found = ((build?.secrets ?? []) as (string | Entry)[]).map((entry) => {
+    const { source, target } = typeof entry === 'string' ? { source: entry, target: undefined } : entry;
+    return [String(target ?? source), String(declared[source]?.environment ?? source)];
+  });
+  return found.length ? Object.fromEntries(found) : undefined;
+}
+
 export const composeReader = (): Deps['compose'] => (text, repo, path) => {
   let document: Entry;
   try {
@@ -154,6 +163,7 @@ export const composeReader = (): Deps['compose'] => (text, repo, path) => {
         context,
         target: build.target,
         buildArgs: constants(build.args),
+        buildSecrets: buildSecrets(build, document.secrets),
         versionFile: extra.version_file && inRepo(extra.version_file),
       }
       : { source: 'fixed', image, fixedTag: tag ?? 'latest' };

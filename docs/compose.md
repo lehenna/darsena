@@ -59,6 +59,26 @@ if it fails, nothing changes), `version_file` (the service gets a new image only
 
 A service removed from the file stays in the panel until you delete it there; the deployment steps warn about it.
 
+## Build secrets
+
+A variable marked both *secret* and *used when building* is not a build argument: it is mounted with the variable's name
+as its id while a step asks for it, and stays out of the image. Use it for tokens of private package registries:
+
+```dockerfile
+RUN --mount=type=secret,id=NPM_TOKEN,env=NPM_TOKEN pnpm install --frozen-lockfile
+```
+
+If the compose file names the secret differently, declare it as Compose does; the panel reads the variable named in
+`environment`:
+
+```yaml
+services:
+  web:
+    build: { context: ., secrets: [npm] }
+secrets:
+  npm: { environment: NPM_TOKEN }
+```
+
 ## Variables
 
 Under **Variables**, set what every component needs once in *Shared by every component*. Variables marked for the build

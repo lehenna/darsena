@@ -2,7 +2,7 @@ import type { Message } from './message.ts';
 import type {
   ApiToken, BlobgateAccess,
   App, Component, ComponentConfig, Deployment, Domain, Environment, EnvironmentDef, EnvVar, GitHubApp, GitHubIdentity, Job,
-  JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, ServiceSpec, ServiceStatus, User,
+  JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, CertificatePair, ServiceSpec, ServiceStatus, User,
 } from './domain.ts';
 
 export interface CatalogStore {
@@ -110,6 +110,8 @@ export interface BuildRequest {
   dockerfile: string;
   context: string;
   args: Record<string, string>;
+  /** Mounted only while a step runs: they are not written in the image. */
+  secrets?: Record<string, string>;
   target?: string;
   /** Images whose registry cache may save work. */
   cacheFrom: string[];
@@ -221,6 +223,11 @@ export interface Certificates {
   publish(certificates: { name: string; certificate: string; privateKey: string }[]): void;
 }
 
+export interface CertificateIssuer {
+  /** One certificate for those names, proving control of the zone with that DNS provider token. */
+  issue(names: string[], token: string, accountKey?: string): Promise<CertificatePair & { accountKey: string }>;
+}
+
 export interface BlobgateGateway {
   /** Throws blobgate_error if it does not answer or rejects the request. "path" starts after /api. */
   call<T = unknown>(access: BlobgateAccess, method: string, path: string, body?: object): Promise<T>;
@@ -250,6 +257,7 @@ export interface Deps {
   resources: Resources;
   blobgate: BlobgateGateway;
   certificates: Certificates;
+  issuer: CertificateIssuer;
   store: Store;
   tokens: Tokens;
   github: GitHubGateway;

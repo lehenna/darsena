@@ -62,6 +62,7 @@ export function demoDeps(store: Deps['store']): Deps {
     panelSnapshot: () => new Uint8Array([1]),
     resources: infra.resources,
     certificates: infra.certificates,
+    issuer: infra.issuer,
     registry: infra.registry,
     builder: infra.builder,
     runner: infra.runner,

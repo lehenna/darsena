@@ -71,7 +71,7 @@ export function VarsTab({ path, builds, empty, canEdit }: { path: string; builds
               ? <SecretField name="value" label={t('New value')} hint={t('Empty: keeps the current one')} />
               : <TextField name="value" label={t('Value')} defaultValue={editing?.value} />}
             <CheckField name="secret" label={t('Secret: nobody will be able to read it again')} defaultChecked={editing?.secret} />
-            {builds && <CheckField name="build" label={t('Used when building the image (it cannot be secret)')} defaultChecked={editing?.build} />}
+            {builds && <CheckField name="build" label={t('Used when building the image (if secret, it is not written in it)')} defaultChecked={editing?.build} />}
             <div><Button intent="primary" submit>{t('Save')}</Button></div>
           </Form>
         </Modal>

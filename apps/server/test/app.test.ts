@@ -24,6 +24,7 @@ function harness() {
     blobgate: infra.blobgate,
     resources: infra.resources,
     certificates: infra.certificates,
+    issuer: infra.issuer,
     store: sqliteStore(':memory:', secretBox(randomBytes(32))),
     tokens,
     now: () => new Date(),

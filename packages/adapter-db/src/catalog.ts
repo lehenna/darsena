@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { msg, type App, type CatalogStore, type Component, type Deployment, type EnvironmentDef, type EnvVar, type Job, type JobRun, type Message, type Project } from '@deploy/core';
+import { msg, type App, type CatalogStore, type Component, type Deployment, type EnvironmentDef, type EnvVar, type Job, type JobRun, type Message, type Project , type Domain } from '@deploy/core';
 
 export interface Box {
   seal(plain: string, context: string): Uint8Array;
@@ -156,12 +156,14 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
     deleteSharedVar: shared.remove,
 
     domains: () => all('SELECT * FROM domains ORDER BY name').map((r) => ({
-      id: String(r.id), name: String(r.name), environments: JSON.parse(String(r.environments)), tls: r.tls === 'custom' ? 'custom' as const : 'http' as const,
+      id: String(r.id), name: String(r.name), environments: JSON.parse(String(r.environments)), tls: r.tls as Domain['tls'],
+      dns: r.dns_enc ? JSON.parse(box.open(r.dns_enc as Uint8Array, `domains:dns:${r.id}`)) : undefined,
       custom: r.custom_enc ? JSON.parse(box.open(r.custom_enc as Uint8Array, `domains:custom:${r.id}`)) : undefined,
     })),
     saveDomain: (d) => upsert('domains', ['id'], {
       id: d.id, name: d.name, environments: JSON.stringify(d.environments), tls: d.tls,
       custom_enc: d.custom ? box.seal(JSON.stringify(d.custom), `domains:custom:${d.id}`) : null,
+      dns_enc: d.dns ? box.seal(JSON.stringify(d.dns), `domains:dns:${d.id}`) : null,
     }),
     deleteDomain: (id) => run('DELETE FROM domains WHERE id = ?', id),
     configuredHosts: () => all(`SELECT domain, environment FROM component_config WHERE domain IS NOT NULL
