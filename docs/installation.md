@@ -26,7 +26,9 @@ Files are kept in `/opt/darsena` (or `~/darsena`; `DARSENA_DIR` changes it). `DA
 2. Create a GitHub App as the wizard explains, with **Contents**, **Metadata** and **Checks** read-only and the callback
    URL the wizard shows.
 3. Sign in with GitHub. The first person becomes the owner; everyone else must be added under *Members*.
-4. To deploy private images, add a classic token with `read:packages` under *Settings*.
+4. To build or deploy private images, add a classic token with `write:packages` under *Settings*.
+
+The owner can change the GitHub App later under *Settings*.
 
 ## Domains and certificates
 

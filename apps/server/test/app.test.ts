@@ -30,6 +30,7 @@ function harness() {
     github: {
       describeApp: async () => ({ owner: 'acme', clientId: 'Iv1.test' }),
       authorizeUrl: ({ state }) => `https://github.test/authorize?state=${state}`,
+      checkSecret: async (_id, secret) => secret !== 'wrong',
       identify: async ({ code }) => people[code]!,
       userByLogin: async (login) => people[login],
       repos: async () => [{ fullName: 'acme/web', private: true }],
@@ -304,4 +305,24 @@ test('resources: only what nobody uses is deleted, and a volume by typing its na
   assert.equal((await owner('DELETE', `/resources/volumes/${reserved}?confirm=${reserved}`)).status, 409);
   assert.equal((await owner('DELETE', '/resources/networks/n-proxy')).status, 409);
   assert.equal((await owner('DELETE', '/resources/volumes/loose?confirm=loose')).status, 204);
+});
+
+test('only a super admin changes the GitHub App, and only with credentials GitHub accepts', async () => {
+  const { deps, browser, login } = harness();
+  const owner = browser();
+  const token = issueBootstrapToken(deps)!;
+  await owner('POST', '/setup', { ...form(token), registryUser: 'ana', registryToken: 'ghcr' });
+  await login(owner, 'ana');
+  await owner('POST', '/members', { login: 'bob', role: 'admin' });
+  const admin = browser();
+  await login(admin, 'bob');
+  const { token: _setup, ...next } = { ...form(token), clientSecret: 'new' };
+
+  assert.equal((await admin('PUT', '/settings/github', next)).status, 403);
+  assert.notEqual((await owner('PUT', '/settings/github', { ...next, clientSecret: 'wrong' })).status, 204);
+  assert.equal(deps.store.githubApp()!.clientSecret, 'shh');
+  assert.equal((await owner('PUT', '/settings/github', next)).status, 204);
+  assert.equal(deps.store.githubApp()!.clientSecret, 'new');
+  assert.equal(deps.store.githubApp()!.registryToken, 'ghcr');
+  assert.deepEqual(await (await owner('GET', '/settings/github')).json(), { org: 'acme', appId: 7, clientId: 'Iv1.test' });
 });

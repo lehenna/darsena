@@ -94,6 +94,15 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
       );
       run('INSERT INTO instance VALUES (1, ?)', new Date().toISOString());
     },
+    replaceGitHubApp(app) {
+      run(
+        'UPDATE github_app SET org = ?, app_id = ?, client_id = ?, client_secret_enc = ?, private_key_enc = ?, webhook_secret_enc = ?',
+        app.org, app.appId, app.clientId,
+        seal('client_secret_enc', app.clientSecret),
+        seal('private_key_enc', app.privateKey),
+        seal('webhook_secret_enc', app.webhookSecret),
+      );
+    },
     githubApp() {
       const row = one('SELECT * FROM github_app');
       return row && {

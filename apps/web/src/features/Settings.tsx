@@ -1,6 +1,7 @@
 import type { Member, RegistrySettings } from '@deploy/contracts';
 import { Button, Form, Loading, Muted, Notice, PageHeader, Panel, SecretField, t, TextField } from '@deploy/ui';
 import { api } from '../api.ts';
+import { GitHubAppPanel } from './GitHubAppPanel.tsx';
 import { PanelBackup } from './PanelBackup.tsx';
 import { PLACES } from './glossary.ts';
 import { useLoad } from './useLoad.ts';
@@ -25,6 +26,7 @@ export function Settings({ me }: { me: Member }) {
           </>
         )}
       </Panel>
+      {me.role === 'super_admin' && <GitHubAppPanel />}
       {me.role === 'super_admin' && <PanelBackup />}
     </>
   );
