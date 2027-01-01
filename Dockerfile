@@ -1,6 +1,6 @@
 # The panel is JavaScript: it is compiled on the building machine, for any architecture.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build
-RUN npm install -g pnpm@12.25.1
+RUN npm install -g pnpm@12.31.0
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm build \
