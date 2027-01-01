@@ -36,6 +36,7 @@ Follow the [Sillar UI rules](https://github.com/lehenna/sillarui/blob/main/docs/
 - Simple first. Advanced options go behind a collapsible, a tab or a dialog.
 - Help for beginners next to the thing it explains, with a link to official documentation.
 - State is shown with chips; color never carries meaning alone.
+- Sounds are on at medium volume by default; the sound menu in the header changes the volume or turns them off.
 - Nobody's role is shown in the header: it is only visible where members are managed.
 
 ## Security
@@ -53,6 +54,7 @@ Follow the [Sillar UI rules](https://github.com/lehenna/sillarui/blob/main/docs/
 ## Before committing
 
 ```sh
+node scripts/check-standards.mjs   # shared rules: commits, versions, language, styling, lint
 pnpm check                 # types, UI boundary, tests and build
 sh deploy/test-install.sh  # installer, with a simulated Docker
 ```

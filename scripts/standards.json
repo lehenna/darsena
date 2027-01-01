@@ -1,0 +1,1 @@
+{ "versionFiles": ["VERSION", "package.json", "apps/*/package.json", "packages/*/package.json"] }

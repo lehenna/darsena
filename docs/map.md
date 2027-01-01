@@ -56,3 +56,8 @@ pnpm --dir site build
 - `scripts/check-ui-boundary.ts` fails if Sillar UI is imported outside `packages/ui`.
 - A changed `VERSION` on `main` publishes the image, tag and release; a push to `main` also deploys the website.
 - `deploy/test-docker.sh` uses a real Docker and changes the machine: CI only.
+
+## Standards and releases
+
+`scripts/check-standards.mjs` (configured in `scripts/standards.json`) enforces [standards.md](standards.md): run by
+`.github/workflows/standards.yml` and the `.githooks/commit-msg` hook. Publishing: [releasing.md](releasing.md).
