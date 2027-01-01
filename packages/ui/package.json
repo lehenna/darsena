@@ -10,9 +10,9 @@
   "dependencies": {
     "@deploy/contracts": "workspace:*",
     "@fontsource-variable/national-park": "^6.0.2",
-    "@sillarui/core": "1.6.0",
-    "@sillarui/react": "1.6.0",
-    "@sillarui/styles": "1.6.0",
+    "@sillarui/core": "1.5.0",
+    "@sillarui/react": "1.5.0",
+    "@sillarui/styles": "1.5.0",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1"
   },
