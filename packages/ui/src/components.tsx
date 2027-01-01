@@ -6,11 +6,12 @@ import {
   Alert, AppShell, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
   Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
 } from '@sillarui/react';
-import { apply, enableFeedback, openDialog, playSound, read, update } from '@sillarui/core';
+import { apply, currentTheme, enableFeedback, openDialog, playSound, read, update } from '@sillarui/core';
 import { msg } from '@deploy/contracts';
 import { Harbor, Icon, Logo, type IconName } from './icons.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { chooseLanguage, LANGUAGES, t, useLanguage } from './i18n.ts';
+import { soundChange, type SoundChoice } from './sound.ts';
 
 /** Dark unless the person chose light; the choice is kept in a cookie. */
 export function initTheme() {
@@ -25,8 +26,7 @@ const SOUND_CHOICES = [
   { value: 'low', label: msg('Low') },
   { value: 'medium', label: msg('Medium') },
   { value: 'high', label: msg('High') },
-] as const;
-type SoundChoice = (typeof SOUND_CHOICES)[number]['value'];
+] as const satisfies readonly { value: SoundChoice; label: string }[];
 
 function savedSound(): SoundChoice {
   const { sound, volume } = read();
@@ -36,7 +36,7 @@ function savedSound(): SoundChoice {
 function SoundSwitch() {
   const [current, setCurrent] = useState(savedSound);
   const choose = (value: SoundChoice) => {
-    update(value === 'off' ? { sound: 'off' } : { sound: 'on', volume: value });
+    update(soundChange(value, currentTheme()));
     setCurrent(value);
     // Lets the person hear what was just chosen.
     playSound('success');

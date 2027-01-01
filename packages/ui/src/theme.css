@@ -67,9 +67,10 @@ body { margin: 0; }
 .ui-who small { color: var(--sl-color-muted); font-weight: 400; }
 @media (max-width: 30rem) {
   .ui-who { display: none; }
-  /* The brand, language, theme and account have to fit next to the menu button. */
+  /* The brand, language, sounds, theme and account have to fit next to the menu button, so the chevrons go. */
   .sl-app-bar .ui-actions, .ui-narrow .ui-actions { gap: 0; }
   .sl-app-bar .ui-actions .sl-dropdown-menu-trigger, .ui-narrow .ui-actions .sl-dropdown-menu-trigger { gap: .25rem; padding-inline: .4rem; }
+  .sl-app-bar .ui-actions .sl-dropdown-menu-trigger > .sl-svg, .ui-narrow .ui-actions .sl-dropdown-menu-trigger > .sl-svg { display: none; }
 }
 
 /* Neutral dark, very round corners and pill-shaped controls. */
