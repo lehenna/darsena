@@ -8,6 +8,11 @@ export const es: Record<string, string> = {
   // Shared controls
   'Switch between dark and light theme': 'Cambiar entre tema oscuro y claro',
   'Language': 'Idioma',
+  'Sounds': 'Sonidos',
+  'Off': 'Apagados',
+  'Low': 'Bajo',
+  'Medium': 'Medio',
+  'High': 'Alto',
   'Loading': 'Cargando',
   'Cancel': 'Cancelar',
   'Close': 'Cerrar',

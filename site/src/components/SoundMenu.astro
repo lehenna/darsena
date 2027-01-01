@@ -1,0 +1,42 @@
+---
+// The same choices as the panel's sound menu.
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuTrigger } from '@sillarui/astro';
+
+const choices = [
+  { value: 'off', label: 'Off' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+];
+---
+
+<DropdownMenuRoot>
+  <DropdownMenuTrigger target="sound-menu" variant="ghost" icon="volume" chevron={false} aria-label="Sounds" />
+  <DropdownMenuContent id="sound-menu">
+    {choices.map(({ value, label }) => <DropdownMenuItem value={value}>{label}</DropdownMenuItem>)}
+  </DropdownMenuContent>
+</DropdownMenuRoot>
+
+<script>
+  import { playSound } from '@sillarui/core';
+  import { read, update } from '@sillarui/preferences';
+
+  const menu = document.getElementById('sound-menu')!;
+  const items = menu.querySelectorAll<HTMLElement>('[data-item]');
+
+  function mark() {
+    const { sound, volume } = read();
+    const current = sound === 'off' ? 'off' : volume;
+    for (const item of items) item.setAttribute('aria-current', String(item.dataset.item === current));
+  }
+
+  menu.addEventListener('click', (event) => {
+    const value = (event.target as Element).closest<HTMLElement>('[data-item]')?.dataset.item;
+    if (!value) return;
+    update(value === 'off' ? { sound: 'off' } : { sound: 'on', volume: value as 'low' | 'medium' | 'high' });
+    mark();
+    // Lets the person hear what was just chosen.
+    playSound('success');
+  });
+  mark();
+</script>

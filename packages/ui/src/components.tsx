@@ -6,7 +6,8 @@ import {
   Alert, AppShell, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
   Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
 } from '@sillarui/react';
-import { apply, openDialog, read } from '@sillarui/core';
+import { apply, enableFeedback, openDialog, playSound, read, update } from '@sillarui/core';
+import { msg } from '@deploy/contracts';
 import { Harbor, Icon, Logo, type IconName } from './icons.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { chooseLanguage, LANGUAGES, t, useLanguage } from './i18n.ts';
@@ -15,6 +16,45 @@ import { chooseLanguage, LANGUAGES, t, useLanguage } from './i18n.ts';
 export function initTheme() {
   const saved = read();
   apply({ ...saved, theme: saved.theme === 'light' ? 'light' : 'dark' });
+}
+/** Ripple and sounds on the whole page; on at medium volume until the person changes it. */
+export const initFeedback = () => enableFeedback();
+
+const SOUND_CHOICES = [
+  { value: 'off', label: msg('Off') },
+  { value: 'low', label: msg('Low') },
+  { value: 'medium', label: msg('Medium') },
+  { value: 'high', label: msg('High') },
+] as const;
+type SoundChoice = (typeof SOUND_CHOICES)[number]['value'];
+
+function savedSound(): SoundChoice {
+  const { sound, volume } = read();
+  return sound === 'off' ? 'off' : volume;
+}
+
+function SoundSwitch() {
+  const [current, setCurrent] = useState(savedSound);
+  const choose = (value: SoundChoice) => {
+    update(value === 'off' ? { sound: 'off' } : { sound: 'on', volume: value });
+    setCurrent(value);
+    // Lets the person hear what was just chosen.
+    playSound('success');
+  };
+  return (
+    <DropdownMenuRoot placement="bottom">
+      <DropdownMenuTrigger target="ui-sound-menu" variant="ghost" aria-label={t('Sounds')}>
+        <Icon name="sound" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent id="ui-sound-menu">
+        {SOUND_CHOICES.map(({ value, label }) => (
+          <DropdownMenuItem key={value} aria-current={value === current ? 'true' : undefined} onClick={() => choose(value)}>
+            <span className="ui-choice">{t(label)}{value === current && <span aria-hidden="true">✓</span>}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
+  );
 }
 const ThemeSwitch = () => <ThemeToggle label={t('Switch between dark and light theme')} />;
 function LanguageSwitch() {
@@ -27,7 +67,7 @@ function LanguageSwitch() {
       <DropdownMenuContent id="ui-language-menu">
         {LANGUAGES.map(({ code, name }) => (
           <DropdownMenuItem key={code} aria-current={code === current ? 'true' : undefined} onClick={() => chooseLanguage(code)}>
-            <span className="ui-language" lang={code}>{name}{code === current && <span aria-hidden="true">✓</span>}</span>
+            <span className="ui-choice" lang={code}>{name}{code === current && <span aria-hidden="true">✓</span>}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -101,7 +141,7 @@ export const Loading = () => <Spinner label={t('Loading')} />;
 export const More = ({ summary, children }: { summary: string; children: ReactNode }) => <Collapsible summary={summary}>{children}</Collapsible>;
 
 export const Narrow = ({ children }: { children: ReactNode }) => (
-  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><div className="ui-actions"><LanguageSwitch /><ThemeSwitch /></div></div>{children}<Harbor /></Stack></main>
+  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><div className="ui-actions"><LanguageSwitch /><SoundSwitch /><ThemeSwitch /></div></div>{children}<Harbor /></Stack></main>
 );
 
 export function Shell({ brand, account, nav, children }: {
@@ -115,7 +155,7 @@ export function Shell({ brand, account, nav, children }: {
   return (
     <AppShell
       slots={{
-        header: <div className="ui-bar"><strong className="ui-brand"><Logo />{brand}</strong><div className="ui-actions"><LanguageSwitch /><ThemeSwitch />{account}</div></div>,
+        header: <div className="ui-bar"><strong className="ui-brand"><Logo />{brand}</strong><div className="ui-actions"><LanguageSwitch /><SoundSwitch /><ThemeSwitch />{account}</div></div>,
         nav: (
           <Stack>
             {nav.map((item) => (

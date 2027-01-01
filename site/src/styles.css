@@ -21,6 +21,7 @@ body { margin: 0; font-family: var(--sl-font); background: var(--sl-color-bg); c
 .cta:hover { border-color: var(--sl-color-accent); }
 .cta-primary { background: var(--sl-color-accent); border-color: var(--sl-color-accent); color: var(--sl-color-on-accent); }
 .brand { display: flex; align-items: center; gap: .6rem; color: inherit; font-size: 1.25rem; font-weight: 800; text-decoration: none; }
+.sl-menu [aria-current='true']::after { content: '✓' / ''; margin-left: auto; padding-left: 1rem; }
 .shots { display: grid; gap: 1.5rem; margin-top: 2rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
 .shot img { display: block; width: 100%; height: auto; }
 .sl-browser-frame.shot > div { padding: 0; }

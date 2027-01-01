@@ -4,14 +4,14 @@
  */
 import {
   Activity, ArrowLeft, Boxes, BookOpen, Globe, HardDrive, Home, KeyRound, Layers, LayoutGrid, Plus, ScrollText,
-  Server, Settings, Trash2, Unlink, Users, type LucideIcon,
+  Server, Settings, Trash2, Unlink, Users, Volume2, type LucideIcon,
 } from 'lucide-react';
 import harbor from './harbor.svg?raw';
 
 const ICONS = {
   home: Home, projects: LayoutGrid, nodes: Server, resources: HardDrive, domains: Globe, environments: Layers,
   members: Users, audit: ScrollText, tokens: KeyRound, settings: Settings, guide: BookOpen, add: Plus, back: ArrowLeft,
-  remove: Trash2, disconnect: Unlink, activity: Activity, apps: Boxes,
+  remove: Trash2, disconnect: Unlink, activity: Activity, apps: Boxes, sound: Volume2,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
