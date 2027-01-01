@@ -39,10 +39,15 @@ export function listRequirements(deps: Deps, actor: User, appId: string, environ
     return {
       service: requirement.service, kind: requirement.kind, label: template.label, version, projectId: app.projectId,
       components: using.map((c) => c.name),
-      status: ready ? 'ready' as const : created ? 'available' as const : 'missing' as const,
+      status: requirementStatus(ready, created),
       otherVersion: found && wanted && Number.parseInt(version) !== wanted ? version : undefined,
     };
   });
+}
+
+function requirementStatus(ready: boolean, created: unknown) {
+  if (ready) return 'ready' as const;
+  return created ? 'available' as const : 'missing' as const;
 }
 
 /** Connects every component that declares the service; they all share the app's account. */

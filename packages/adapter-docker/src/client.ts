@@ -41,12 +41,17 @@ export function dockerClient(target: DockerTarget) {
 
   async function call(method: string, path: string, body?: object, headers?: Record<string, string>, timeout?: number) {
     const { status, data } = await raw(method, path, body, headers, timeout);
-    const text = data.toString('utf8');
-    let parsed: any = text;
+    return { status, body: parseBody(data.toString('utf8')) };
+  }
+
+  function parseBody(text: string): any {
+    if (!text) return undefined;
     try {
-      parsed = text ? JSON.parse(text) : undefined;
-    } catch {}
-    return { status, body: parsed };
+      return JSON.parse(text);
+    } catch {
+      // Some endpoints answer plain text, which is handed over as it is.
+      return text;
+    }
   }
 
   const failed = (body: any, status: number) => new DomainError('docker_error', 'Docker: {reason}', { reason: body?.message ?? status });
