@@ -211,6 +211,8 @@ export interface GitHubGateway {
   authorizeUrl(input: { clientId: string; redirectUri: string; state: string; challenge: string }): string;
   identify(input: { clientId: string; clientSecret: string; code: string; verifier: string; redirectUri: string }): Promise<GitHubIdentity>;
   userByLogin(login: string): Promise<GitHubIdentity | undefined>;
+  /** Where a person installs the App on an account, or changes which repositories it reaches. */
+  installUrl(appId: number, privateKey: string): Promise<string>;
   /** Repositories of every account where the App is installed. */
   repos(appId: number, privateKey: string): Promise<Repo[]>;
   releases(appId: number, privateKey: string, repo: string): Promise<Release[]>;

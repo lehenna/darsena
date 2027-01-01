@@ -259,6 +259,9 @@ export const es: Record<string, string> = {
 
   // Add, services and projects
   'The GitHub App is not installed on any repository.': 'La GitHub App no está instalada en ningún repositorio.',
+  'To add repositories, install the App on your account or organization in GitHub, choose them there and then refresh this list.': 'Para añadir repositorios, instala la App en tu cuenta u organización en GitHub, elígelos allí y después actualiza esta lista.',
+  'Add repositories on GitHub': 'Añadir repositorios en GitHub',
+  'Refresh list': 'Actualizar lista',
   'Repository': 'Repositorio',
   'Reading the repository…': 'Leyendo el repositorio…',
   'It uses {kinds}: add them later or connect ones you already have.': 'Usa {kinds}: después añádelas o conecta unas que ya tengas.',

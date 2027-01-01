@@ -82,6 +82,12 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
     return c.body(null, 202);
   });
 
+  api.get('/github/install', async (c) => {
+    requireRole(c.get('user'), 'admin');
+    const githubApp = deps.store.githubApp()!;
+    return c.json({ url: await deps.github.installUrl(githubApp.appId, githubApp.privateKey) });
+  });
+
   api.get('/github/repos', async (c) => {
     requireRole(c.get('user'), 'admin');
     const githubApp = deps.store.githubApp()!;
