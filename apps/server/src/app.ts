@@ -43,7 +43,10 @@ export function createApp(deps: Deps, options: { publicUrl: string }) {
   });
 
   const api = new Hono<{ Variables: { user: User } }>();
-  api.use(bodyLimit({ maxSize: 512 * 1024 }));
+  const small = bodyLimit({ maxSize: 512 * 1024 });
+  // A database dump is the only large body; it is held in memory while it is loaded.
+  const dump = bodyLimit({ maxSize: 128 * 1024 * 1024 });
+  api.use((c, next) => (c.req.path.endsWith('/import') ? dump(c, next) : small(c, next)));
   // With a session, every mutation must come from our own interface. A browser never
   // sends a token by itself: there is no origin to check.
   const bearer = (c: Context) => /^Bearer +(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];

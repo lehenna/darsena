@@ -18,7 +18,7 @@ Read [docs/development.md](docs/development.md) to build and test.
 | Folder | What goes there |
 | --- | --- |
 | `packages/core` | Domain, use cases and ports. No I/O. |
-| `packages/adapter-*` | SQLite, Docker, GitHub and cryptography. `adapter-memory` stands in for them in tests and the demo. |
+| `packages/adapter-*` | SQLite, Docker, GitHub, Compose files and cryptography. `adapter-memory` stands in for them in tests and the demo. |
 | `packages/contracts` | What crosses the network: Zod schemas and their types. |
 | `packages/ui` | The only place that imports the UI library (`scripts/check-ui-boundary.ts` checks it). |
 | `apps/server` | HTTP API and scheduled work. |

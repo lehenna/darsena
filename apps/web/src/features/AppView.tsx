@@ -9,7 +9,8 @@ import { ConnectionsTab } from './ConnectionsTab.tsx';
 import { Topic } from './help.tsx';
 import { KIND_LABEL, StatusChips } from './status.tsx';
 import { useLoad } from './useLoad.ts';
-import { VarsTab } from './VarsTab.tsx';
+import { ImportData } from './ImportData.tsx';
+import { VarsSection } from './VarsSection.tsx';
 
 type Section = 'deploy' | 'links' | 'vars' | 'config' | 'jobs' | 'logs';
 
@@ -56,7 +57,7 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
       {section === 'deploy' && <Topic id="deploy" />}
       {section === 'vars' && operate && <Topic id="vars" />}
       {section === 'jobs' && operate && <Topic id="jobs" />}
-      {section === 'vars' && operate && <VarsTab key={scope} component={component} environment={environment.slug} canEdit={admin} />}
+      {section === 'vars' && operate && <VarsSection app={data} component={component} environment={environment.slug} canEdit={admin} />}
       {section === 'config' && (
         <ConfigTab key={scope} app={data} component={component} environment={environment.slug} canEdit={admin} phrase={phrase} act={act}
           onDeleted={() => onBack(data.project.id)} />
@@ -65,6 +66,7 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
         <JobsTab key={scope} component={component} environment={environment} canEdit={admin} phrase={phrase}
           canRun={admin || environment.deployRole === 'deployer'} />
       )}
+      {section === 'jobs' && admin && service && <ImportData key={`import:${scope}`} appId={data.id} kind={data.repo.slice('service:'.length)} environment={environment.slug} phrase={phrase} />}
       {section === 'logs' && operate && <LogsTab key={scope} appId={data.id} component={component} environment={environment.slug} />}
     </>
   );

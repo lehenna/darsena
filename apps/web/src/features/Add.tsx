@@ -12,17 +12,30 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
   const [repo, setRepo] = useState<string>();
   const [hints, setHints] = useState<RepoHints>();
   const [failure, setFailure] = useState<string>();
+  const [how, setHow] = useState<string>();
   const selected = repo ?? repos.data?.[0]?.fullName;
 
   useEffect(() => {
     if (!selected) return;
     setHints(undefined);
+    setHow(undefined);
     api<RepoHints>('GET', `/github/inspect?repo=${encodeURIComponent(selected)}`).then(setHints).catch(() => setHints({ dockerfile: false, databases: [] }));
   }, [selected]);
 
   if (repos.error) return <Notice tone="danger">{repos.error}</Notice>;
   if (!repos.data) return <Loading />;
   if (!repos.data.length) return <Muted>{t('The GitHub App is not installed on any repository.')}</Muted>;
+  const fromFile = (how ?? (hints?.composeFile ? 'compose' : 'form')) === 'compose';
+
+  async function create(path: string, body: object) {
+    setFailure(undefined);
+    try {
+      onCreated((await api<{ id: string }>('POST', `/projects/${projectId}/${path}`, body)).id);
+    } catch (e) {
+      setFailure((e as Error).message);
+    }
+  }
+
   return (
     <>
       {failure && <Notice tone="danger">{failure}</Notice>}
@@ -33,17 +46,15 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
             {dockerfileText(hints)}
             {hints.databases.length > 0 && ` ${t('It uses {kinds}: add them later or connect ones you already have.', { kinds: formatList(hints.databases.map((d) => t(KIND_LABEL[d]!))) })}`}
           </Notice>
-          <Form key={`${selected}:${hints.port}`} onSubmit={async (values) => {
-            setFailure(undefined);
-            try {
-              const app = await api<{ id: string }>('POST', `/projects/${projectId}/apps`, { slug: values.slug, repo: selected, components: [componentFrom(values)] });
-              onCreated(app.id);
-            } catch (e) {
-              setFailure((e as Error).message);
-            }
-          }}>
+          <SelectField key={selected} name="how" label={t('Where the app is described')} defaultValue={fromFile ? 'compose' : 'form'} onChange={setHow}
+            options={[{ value: 'compose', label: t('In a compose file of the repository') }, { value: 'form', label: t('Here, by hand') }]} />
+          <Form key={`${selected}:${hints.port}:${fromFile}`} onSubmit={(values) => void (fromFile
+            ? create('compose-apps', { slug: values.slug, repo: selected, composeFile: values.composeFile })
+            : create('apps', { slug: values.slug, repo: selected, components: [componentFrom(values)] }))}>
             <TextField name="slug" label={t('App name')} hint={t('Lowercase and hyphens')} defaultValue={selected!.split('/')[1]!.toLowerCase().slice(0, 20)} required />
-            <ComponentFields port={hints.port} image={`ghcr.io/${selected!.toLowerCase()}`} />
+            {fromFile
+              ? <TextField name="composeFile" label={t('Compose file')} hint={t('Its services become the components')} defaultValue={hints.composeFile ?? 'darsena.compose.yml'} required />
+              : <ComponentFields port={hints.port} image={`ghcr.io/${selected!.toLowerCase()}`} />}
             <div><Button intent="primary" submit>{t('Create app')}</Button></div>
           </Form>
         </>

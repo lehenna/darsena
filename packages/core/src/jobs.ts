@@ -128,17 +128,37 @@ export const objectUrl = (s3: { url: string; app: string }, path: string) =>
   `${s3.url.replace(/\/+$/, '')}/v1/apps/${encodeURIComponent(s3.app)}/objects/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /** Image, variables and network of the deployed service, to run something next to it. */
-function sidecar(deps: Deps, job: Job) {
-  const appId = deps.store.component(job.componentId)!.appId;
-  const service = deps.store.deployments(appId, job.environment, 20)
-    .filter((d) => d.status === 'succeeded').flatMap((d) => d.services).find((s) => s.componentId === job.componentId);
+export function sidecar(deps: Deps, componentId: string, environment: Environment) {
+  const appId = deps.store.component(componentId)!.appId;
+  const service = deps.store.deployments(appId, environment, 20)
+    .filter((d) => d.status === 'succeeded').flatMap((d) => d.services).find((s) => s.componentId === componentId);
   return service && {
     service,
-    base: { image: service.image, env: { ...service.env, HOST: service.network.alias }, network: service.network.name, auth: registryAuth(deps) },
+    base: {
+      image: service.image, env: { ...service.env, HOST: service.network.alias }, network: service.network.name,
+      networks: service.networks?.map((n) => n.name), auth: registryAuth(deps),
+    },
   };
 }
 
-const NOT_DEPLOYED = 'The component has no successful deployment in this environment.';
+export const NOT_DEPLOYED = 'The component has no successful deployment in this environment.';
+
+/** The backups of the app's project marked to run before each deployment. */
+export function backupsBeforeDeploy({ store }: Deps, appId: string, environment: Environment) {
+  const projectId = store.app(appId)!.projectId;
+  return store.jobs().filter((job) => job.environment === environment && job.task.type === 'backup' && job.task.beforeDeploy
+    && store.app(store.component(job.componentId)!.appId)?.projectId === projectId);
+}
+
+/** Runs them and throws if one fails: nothing changes without its copy. */
+export async function backupBeforeDeploy(deps: Deps, appId: string, environment: Environment, log: (text: string) => void) {
+  for (const job of backupsBeforeDeploy(deps, appId, environment)) {
+    log(`==> Backing up first: ${job.name}`);
+    await execute(deps, job);
+    const [run] = deps.store.jobRuns(job.id, 1);
+    if (run?.status !== 'succeeded') throw new DomainError('docker_error', 'The backup "{name}" failed.', { name: job.name });
+  }
+}
 
 /** Replaces the current data with that of a copy. It always asks for a typed confirmation. */
 export function restoreRun(deps: Deps, actor: User, jobId: string, runId: string, confirm?: string) {
@@ -158,7 +178,7 @@ export function restoreRun(deps: Deps, actor: User, jobId: string, runId: string
   const path = source.objectPath;
   return {
     done: execute(deps, job, async () => {
-      const target = sidecar(deps, job);
+      const target = sidecar(deps, job.componentId, job.environment);
       if (!target) return { ok: false, log: NOT_DEPLOYED };
       const result = await deps.runner.restore({ ...target.base, command, download: { url: objectUrl(s3, path), token: s3.token } });
       return { ok: result.ok, log: `Restore of ${path}\n${result.log}` };
@@ -172,7 +192,7 @@ async function perform(deps: Deps, job: Job, run: JobRun): Promise<Outcome> {
   const { runner, now } = deps;
   if (job.task.type === 'http') return runner.http(job.task);
 
-  const target = sidecar(deps, job);
+  const target = sidecar(deps, job.componentId, job.environment);
   if (!target) return { ok: false, log: NOT_DEPLOYED };
   const { service, base } = target;
   if (job.task.type === 'command') return runner.command({ ...base, command: job.task.command });

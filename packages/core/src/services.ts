@@ -23,7 +23,12 @@ interface Template {
   /** Creates or updates $NEW_USER with $NEW_PASSWORD and its $NEW_DB database. Without it all apps share the account. */
   provision?: string;
   backup?: BackupPreset;
+  /** Loads $BACKUP_FILE, a dump made outside the panel, into the service's database. */
+  import?: string;
 }
+
+/** Writes the dump to stdout whether or not it comes compressed. */
+const PLAIN = 'if gzip -t "$BACKUP_FILE" 2>/dev/null; then gzip -dc "$BACKUP_FILE"; else cat "$BACKUP_FILE"; fi';
 
 const plain = (key: string, value: string): Variable => ({ key, value, secret: false });
 const secret = (key: string, value: string): Variable => ({ key, value, secret: true });
@@ -39,6 +44,7 @@ const sql = (prefix: 'MYSQL' | 'MARIADB', image: string, versions: string[], lab
   admin: (env) => ({ user: env[`${prefix}_USER`]!, password: env[`${prefix}_PASSWORD`]!, database: env[`${prefix}_DATABASE`]! }),
   provision: `MYSQL_PWD="$${prefix}_ROOT_PASSWORD" ${prefix === 'MYSQL' ? 'mysql' : 'mariadb'} -h "$HOST" -u root -e "CREATE DATABASE IF NOT EXISTS $NEW_DB; CREATE USER IF NOT EXISTS '$NEW_USER'@'%' IDENTIFIED BY '$NEW_PASSWORD'; ALTER USER '$NEW_USER'@'%' IDENTIFIED BY '$NEW_PASSWORD'; GRANT ALL ON $NEW_DB.* TO '$NEW_USER'@'%'"`,
   backup: prefix === 'MYSQL' ? 'mysql' : 'mariadb',
+  import: `set -e; ${PLAIN} | MYSQL_PWD="$${prefix}_ROOT_PASSWORD" ${prefix === 'MYSQL' ? 'mysql' : 'mariadb'} -h "$HOST" -u root "$${prefix}_DATABASE"`,
 });
 
 export const SERVICES: Record<ServiceKind, Template> = {
@@ -64,6 +70,12 @@ export const SERVICES: Record<ServiceKind, Template> = {
       'q "revoke connect on database $NEW_DB from public"; q "revoke connect on database \\"$POSTGRES_DB\\" from public"',
     ].join('\n'),
     backup: 'postgres',
+    // One transaction each: on an error, e.g. a database that already has tables, nothing changes.
+    import: [
+      'set -e; export PGPASSWORD="$POSTGRES_PASSWORD"; O="-h $HOST -U $POSTGRES_USER -d $POSTGRES_DB"',
+      'if [ "$(head -c 5 "$BACKUP_FILE")" = PGDMP ]; then pg_restore $O --no-owner --no-privileges --exit-on-error --single-transaction "$BACKUP_FILE"; exit; fi',
+      `${PLAIN} | psql $O -v ON_ERROR_STOP=1 --single-transaction -q`,
+    ].join('\n'),
   },
   mysql: sql('MYSQL', 'mysql', ['8.4', '9'], 'MySQL', 'mysqladmin'),
   mariadb: sql('MARIADB', 'mariadb', ['11.8', '11.4'], 'MariaDB', 'mariadb-admin'),
@@ -76,6 +88,7 @@ export const SERVICES: Record<ServiceKind, Template> = {
     admin: (env) => ({ user: env.MONGO_INITDB_ROOT_USERNAME!, password: env.MONGO_INITDB_ROOT_PASSWORD!, database: '' }),
     provision: `mongosh --host "$HOST" -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --quiet --eval 'const d = db.getSiblingDB(process.env.NEW_DB); const u = process.env.NEW_USER, p = process.env.NEW_PASSWORD; if (d.getUser(u)) d.updateUser(u, { pwd: p }); else d.createUser({ user: u, pwd: p, roles: ["readWrite", "dbAdmin"] });'`,
     backup: 'mongodb',
+    import: 'mongorestore --host "$HOST" -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --gzip --archive="$BACKUP_FILE"',
   },
   redis: {
     label: 'Redis',

@@ -79,10 +79,11 @@ export function ConfigTab({ app, component, environment, canEdit, phrase, act, o
       <Panel title={t('Image')}>
         <Muted>{component.image} · {source}{component.internalPort ? ` · ${t('port {port}', { port: component.internalPort })}` : ''}</Muted>
         {component.volumePath && <Muted>{t('Persistent data in {path}', { path: component.volumePath })}</Muted>}
+        {app.composeFile && <Muted>{t('The components come from {file}. Every deployment reads it again: change them in the repository.', { file: app.composeFile })}</Muted>}
         {canEdit && (
           <Row>
-            <Button onClick={() => setModal('edit')}>{t('Edit image')}</Button>
-            <Button onClick={() => setModal('add')}>{t('Add another image')}</Button>
+            {!app.composeFile && <Button onClick={() => setModal('edit')}>{t('Edit image')}</Button>}
+            {!app.composeFile && <Button onClick={() => setModal('add')}>{t('Add another image')}</Button>}
             <Button intent="danger" onClick={() => setModal('delete')}>{t('Delete app')}</Button>
           </Row>
         )}
@@ -92,7 +93,7 @@ export function ConfigTab({ app, component, environment, canEdit, phrase, act, o
         <Modal title={modal === 'edit' ? t('Edit {name}', { name: component.name }) : t('Add image')} onClose={() => setModal(undefined)}>
           <Form onSubmit={async (values) => {
             const ok = await act(() => (modal === 'edit'
-              ? api('PUT', `/components/${component.id}`, componentFrom(values, component.name))
+              ? api('PUT', `/components/${component.id}`, componentFrom(values, component.name, component))
               : api('POST', `/apps/${app.id}/components`, componentFrom(values))));
             if (ok) setModal(undefined);
           }}>

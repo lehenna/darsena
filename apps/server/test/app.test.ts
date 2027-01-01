@@ -15,6 +15,7 @@ const people: Record<string, GitHubIdentity> = { ana: { id: 1, login: 'ana' }, b
 function harness() {
   const infra = fakeInfra();
   const deps: Deps = {
+    compose: () => [],
     registry: infra.registry,
     docker: infra.docker,
     builder: infra.builder,

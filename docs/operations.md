@@ -17,6 +17,20 @@ Blobgate keeps its data in SQLite unless you connect it to a PostgreSQL service,
 `BLOBGATE_DATABASE_URL`. Existing data does not move by itself: follow Blobgate's
 [database guide](https://github.com/lehenna/blobgate/blob/main/docs/database.md) first.
 
+## What a deployment restarts
+
+Only the components whose image or configuration changed. A backup job with *Also before each deployment* runs first, and
+a deployment does not go on without it. A rollback runs neither backups nor pre-deploy commands.
+
+To move existing data in, create the database, deploy it and use **Tasks and backups → Load a backup file**: a
+`pg_dump` (plain or custom format), `mysqldump` or `mongodump` archive, up to 128 MB. It goes into the service's own
+database, so connect the app with **Main account** to see it.
+
+## Builds
+
+Each build is limited to 4 GB and half of the processors; change it with `BUILD_MEMORY` and `BUILD_CPUS` in the panel's
+service. Layers are cached in the registry under the `buildcache` tag.
+
 ## Resources
 
 **Resources** lists volumes, networks and images of the server where the panel runs, with who uses each one. Only what

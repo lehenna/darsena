@@ -1,5 +1,5 @@
 import { DomainError, type BlobgateGateway, type Resources } from '@deploy/core';
-import { DEPLOYMENT_LABEL, type Builder, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
+import { REVISION_LABEL, type Builder, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
 
 /** In-memory Docker, registry and Blobgate, for tests and the demo. Whoever uses them can move their state. */
 export function fakeInfra() {
@@ -17,10 +17,10 @@ export function fakeInfra() {
     ensureNetwork: async () => {},
     volume: async (name) => state.volumes[name] ?? { exists: false, users: [] },
     apply: async (spec) => void services.set(spec.name, spec),
-    async status(name, deploymentId) {
+    async status(name, revision) {
       const spec = services.get(name);
       if (!spec) return { exists: false, desired: 0, running: 0, current: 0, failures: 0 };
-      const mine = spec.labels[DEPLOYMENT_LABEL] === deploymentId && state.healthy;
+      const mine = spec.labels[REVISION_LABEL] === revision && state.healthy;
       return { exists: true, desired: spec.replicas, running: state.healthy ? spec.replicas : 0, current: mine ? spec.replicas : 0, failures: state.failures };
     },
     restart: async (name) => void state.restarts.push(name),

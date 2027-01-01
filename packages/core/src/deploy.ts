@@ -1,7 +1,11 @@
 import { confirmAction, requireApp, requireEnvironment, requireRole } from './access.ts';
 import { DomainError, splitCommand, type App, type Component, type Deployment, type Environment, type RegistryAuth, type ServiceSpec, type User } from './domain.ts';
 import { certificateFor, domainFor } from './domains.ts';
+import { backupBeforeDeploy, backupsBeforeDeploy } from './jobs.ts';
 import { connectionsFor, serviceAlias, serviceNetwork } from './links.ts';
+import { syncCompose } from './manifest.ts';
+import { unmet } from './requirements.ts';
+import { revisionOf, REVISION_LABEL } from './revision.ts';
 import { msg, render, type Message } from './message.ts';
 import type { BuildRequest, Deps } from './ports.ts';
 
@@ -32,17 +36,22 @@ export async function listReleases(deps: Deps, actor: User, appId: string) {
   return deps.github.releases(id, privateKey, app.repo);
 }
 
-interface PendingBuild { componentIds: string[]; request: Omit<BuildRequest, 'gitToken' | 'auth' | 'onLog'> }
+interface PendingBuild { componentIds: string[]; request: Omit<BuildRequest, 'gitToken' | 'auth' | 'onLog' | 'cacheFrom'> }
 
 async function plan(deps: Deps, app: App, projectSlug: string, environment: Environment, releaseTag: string | undefined) {
   const { store, github, registry } = deps;
-  const components = store.components(app.id);
   const { appId, privateKey } = githubApp(deps);
   const auth = registryAuth(deps);
-  if (!releaseTag && components.some((c) => c.source !== 'fixed')) throw new DomainError('invalid_config', 'Choose a release.');
+  const fromRepo = !!app.composeFile;
+  if (!releaseTag && (fromRepo || store.components(app.id).some((c) => c.source !== 'fixed'))) throw new DomainError('invalid_config', 'Choose a release.');
+  // With a compose file the release itself says which components there are.
+  const releaseCommit = fromRepo ? await github.commitOf(appId, privateKey, app.repo, releaseTag!) : '';
+  const { components, missing, ignored } = fromRepo
+    ? await syncCompose(deps, app, releaseCommit)
+    : { components: store.components(app.id), missing: [], ignored: [] };
   const gated = requireEnvironment(deps, environment).requireChecks && components.some((c) => c.source !== 'fixed');
   const needsCommit = gated || components.some((c) => c.source === 'build' || (c.source === 'release' && c.tagTemplate.includes('{commit}')));
-  const commit = needsCommit ? await github.commitOf(appId, privateKey, app.repo, releaseTag!) : '';
+  const commit = releaseCommit || (needsCommit ? await github.commitOf(appId, privateKey, app.repo, releaseTag!) : '');
   if (gated) {
     const checks = await github.checks(appId, privateKey, app.repo, commit);
     if (!checks.ok) throw new DomainError('invalid_config', 'CI for {release} is not passing: {detail}', { release: releaseTag!, detail: checks.detail });
@@ -55,10 +64,21 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
   const revisions: Record<string, number> = {};
   const services: ServiceSpec[] = [];
   const builds: PendingBuild[] = [];
+  const shared = store.sharedVars(app.id, environment);
   for (const component of components) {
-    const variables = store.envVars(component.id, environment);
+    const [lacking] = unmet(deps, component, environment);
+    if (lacking) {
+      throw new DomainError('invalid_config', 'Connect {service} first: {component} needs {variable} (Connections tab).',
+        { service: lacking.service, component: component.name, variable: lacking.variable });
+    }
+    // The component's own variables win over the shared ones, and both over the repository's.
+    const variables = [...shared, ...store.envVars(component.id, environment)];
     const config = store.config(component.id, environment);
-    const tag = imageTag(deps, app, component, environment, releaseTag ?? '', commit, variables);
+    const args = { ...component.buildArgs, ...Object.fromEntries(variables.filter((v) => v.build).map((v) => [v.key, v.value])) };
+    const version = component.source === 'build' && component.versionFile
+      ? await versionAt(deps, app.repo, component.versionFile, commit)
+      : undefined;
+    const tag = imageTag(deps, app, component, environment, releaseTag ?? '', commit, args, version);
     const digest = await registry.digest(component.image, tag, auth);
     if (!digest && component.source !== 'build') throw new DomainError('image_missing', 'The image {image} is not published.', { image: `${component.image}:${tag}` });
     if (!digest) {
@@ -69,7 +89,7 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
         componentIds: [component.id],
         request: {
           image: component.image, tag, repo: app.repo, ref: commit, dockerfile: component.dockerfile, context: component.context,
-          args: Object.fromEntries(variables.filter((v) => v.build).map((v) => [v.key, v.value])),
+          target: component.target, args,
         },
       });
     }
@@ -89,7 +109,7 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
       component: component.name,
       image: digest ? `${component.image}:${tag}@${digest}` : `${component.image}:${tag}`,
       replicas: component.volumePath ? Math.min(config.replicas, 1) : config.replicas,
-      env: { ...Object.fromEntries(variables.filter((v) => !v.build).map((v) => [v.key, v.value])), ...linked.env },
+      env: { ...component.defaults, ...Object.fromEntries(variables.filter((v) => !v.build).map((v) => [v.key, v.value])), ...linked.env },
       networks: [...(alias ? [{ name: serviceNetwork(deps, app.id, environment), alias }] : []), ...linked.networks],
       network: { name: `${projectSlug}_${environment}`, alias: `${app.slug}-${component.name}`, shortAlias: taken.has(component.name) ? undefined : component.name },
       port: component.internalPort,
@@ -97,6 +117,8 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
       certificate: config.domain ? certificateFor(store.domains(), config.domain, environment) : undefined,
       aliases: config.domain ? config.aliases : [],
       command: component.command ? splitCommand(component.command) : undefined,
+      hostname: component.hostname,
+      releaseCommand: component.releaseCommand,
       healthcheck: component.healthcheck,
       stopGraceSeconds: component.stopGraceSeconds,
       sharedNetwork: component.sharedNetwork,
@@ -112,16 +134,28 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
       labels: { 'darsena.managed': 'true', 'darsena.app': app.id, 'darsena.environment': environment },
     });
   }
-  return { services, revisions, builds };
+  return { services, revisions, builds, missing, ignored };
 }
 
-/** A built image depends on the commit, the environment and its build variables. */
-function imageTag(deps: Deps, app: App, component: Component, environment: Environment, release: string, commit: string, variables: { key: string; value: string; build: boolean }[]) {
+async function versionAt(deps: Deps, repo: string, path: string, commit: string) {
+  const { appId, privateKey } = githubApp(deps);
+  const text = await deps.github.file(appId, privateKey, repo, path, commit);
+  const version = /"version"\s*:\s*"([^"]+)"/.exec(text ?? '')?.[1];
+  if (!version) throw new DomainError('invalid_config', 'There is no version in {path}.', { path });
+  return version;
+}
+
+/**
+ * A built image depends on the environment, what it is built from and its build arguments.
+ * With a version file, the version stands for the commit.
+ */
+function imageTag(deps: Deps, app: App, component: Component, environment: Environment, release: string, commit: string, args: Record<string, string>, version?: string) {
   if (component.source === 'fixed') return component.fixedTag!;
   if (component.source === 'release') return component.tagTemplate.replaceAll('{tag}', release).replaceAll('{commit}', commit);
-  const inputs = JSON.stringify([app.repo, commit, component.dockerfile, component.context, variables.filter((v) => v.build).map((v) => [v.key, v.value])]);
+  const inputs = JSON.stringify([app.repo, version ?? commit, component.dockerfile, component.context, component.target, Object.entries(args).sort()]);
   const hash = deps.tokens.hash(inputs).replace(/[^a-z0-9]/gi, '').slice(0, 10).toLowerCase();
-  return `${release.replace(/[^\w.-]/g, '-').slice(0, 80)}-${environment}-${hash}`;
+  const name = version ? `v${version}` : release;
+  return `${name.replace(/[^\w.-]/g, '-').slice(0, 80)}-${environment}-${hash}`;
 }
 
 /** One timestamped line per step; secrets arrive already masked. */
@@ -156,7 +190,7 @@ function recorder(deps: Deps, id: string, secrets: () => string[]) {
 export async function refresh(deps: Deps, deployment: Deployment): Promise<Deployment> {
   if (deployment.status !== 'running') return deployment;
   const { store, docker, now } = deps;
-  const statuses = await Promise.all(deployment.services.map((s) => docker.status(s.name, deployment.id)));
+  const statuses = await Promise.all(deployment.services.map((s) => docker.status(s.name, revisionOf(deps, s), deployment.createdAt)));
 
   let status: Deployment['status'] | undefined;
   let message: Message | undefined;
@@ -197,6 +231,7 @@ export async function refresh(deps: Deps, deployment: Deployment): Promise<Deplo
 
 async function apply(deps: Deps, deployment: Deployment) {
   const auth = registryAuth(deps);
+  const log = (text: string) => record(deps, deployment.id, text);
   // Two services over the same data corrupt it; a mistyped name would start empty.
   const live = deps.store.deployments(deployment.appId, deployment.environment, 20).find((d) => d.status === 'succeeded');
   for (const { componentId, component, name, volume, node } of deployment.services) {
@@ -212,14 +247,32 @@ async function apply(deps: Deps, deployment: Deployment) {
     const others = users.filter((user) => user !== name);
     if (others.length) throw new DomainError('conflict', 'The volume "{volume}" is used by {users}. Stop that service first.', { volume: volume.name, users: others.join(', ') });
   }
-  record(deps, deployment.id, `==> Preparing the network ${deployment.services[0]!.network.name}`);
+  log(`==> Preparing the network ${deployment.services[0]!.network.name}`);
   await deps.docker.ensureNetwork(deployment.services[0]!.network.name);
   for (const service of deployment.services) {
-    record(deps, deployment.id, `==> Applying ${service.component}: ${service.image.split('@')[0]}`);
     for (const network of service.networks ?? []) await deps.docker.ensureNetwork(network.name);
-    await deps.docker.apply(service, auth);
   }
-  record(deps, deployment.id, '==> Docker is pulling the image and starting the replicas.');
+  // Going back to an earlier version runs nothing: its data is already ahead.
+  if (!deployment.rollbackOf) await release(deps, deployment, auth, log);
+  for (const service of deployment.services) {
+    log(`==> Applying ${service.component}: ${service.image.split('@')[0]}`);
+    await deps.docker.apply({ ...service, labels: { ...service.labels, [REVISION_LABEL]: revisionOf(deps, service) } }, auth);
+  }
+  log('==> Docker is pulling the image and starting the replicas.');
+}
+
+/** The pre-deploy commands, with the new images. If one fails, nothing is updated. */
+async function release(deps: Deps, deployment: Deployment, auth: RegistryAuth | undefined, log: (text: string) => void) {
+  for (const service of deployment.services) {
+    if (!service.releaseCommand) continue;
+    log(`==> Running the pre-deploy command of ${service.component}`);
+    const result = await deps.runner.command({
+      image: service.image, env: { ...service.env, HOST: service.network.alias }, network: service.network.name,
+      networks: service.networks?.map((n) => n.name), command: service.releaseCommand, auth,
+    });
+    if (result.log) log(result.log);
+    if (!result.ok) throw new DomainError('docker_error', 'The pre-deploy command of {component} failed.', { component: service.component });
+  }
 }
 
 const failure = (error: unknown) => (error instanceof DomainError ? error.detail : msg('Docker rejected the deployment.'));
@@ -227,18 +280,20 @@ const failure = (error: unknown) => (error instanceof DomainError ? error.detail
 /** Builds run one at a time so they do not take CPU from the apps. */
 let queue: Promise<unknown> = Promise.resolve();
 
-async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, builds: PendingBuild[]) {
+/** Everything that happens before the services change: backups, builds and then the update. */
+async function prepareAndApply(deps: Deps, deployment: Deployment, repo: string, builds: PendingBuild[]) {
   const { store, builder, registry, github, now } = deps;
   const { appId, privateKey } = githubApp(deps);
-  const auth = registryAuth(deps)!;
-  let secrets = [auth.password];
+  const auth = registryAuth(deps);
+  let secrets = auth ? [auth.password] : [];
   const { write: onLog, flush } = recorder(deps, deployment.id, () => secrets);
+  const cacheFrom = [...new Set(builds.map((b) => b.request.image))];
   try {
     for (const { componentIds, request } of builds) {
       const gitToken = await github.cloneToken(appId, privateKey, repo);
-      secrets = [auth.password, gitToken];
+      secrets = [auth!.password, gitToken];
       onLog(`==> Building ${request.image}:${request.tag}\n`);
-      await builder.build({ ...request, gitToken, auth, onLog });
+      await builder.build({ ...request, cacheFrom, gitToken, auth: auth!, onLog });
       onLog(`\n==> Image published: ${request.image}:${request.tag}\n`);
       flush();
       const digest = await registry.digest(request.image, request.tag, auth);
@@ -246,6 +301,10 @@ async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, b
       for (const service of deployment.services.filter((s) => componentIds.includes(s.componentId))) {
         service.image = `${request.image}:${request.tag}@${digest}`;
       }
+    }
+    if (!deployment.rollbackOf) {
+      flush();
+      await backupBeforeDeploy(deps, deployment.appId, deployment.environment, (text) => record(deps, deployment.id, text));
     }
     const running: Deployment = { ...deployment, status: 'running', createdAt: now().toISOString() };
     store.saveDeployment(running);
@@ -260,16 +319,19 @@ async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, b
 
 type Draft = Pick<Deployment, 'appId' | 'environment' | 'releaseTag' | 'services' | 'envRevisions' | 'rollbackOf'>;
 
-async function launch(deps: Deps, actor: User, draft: Draft, repo: string, builds: PendingBuild[]) {
+async function launch(deps: Deps, actor: User, draft: Draft, repo: string, builds: PendingBuild[], notes: string[] = []) {
   const { store, tokens, now } = deps;
   const [latest] = store.deployments(draft.appId, draft.environment, 1);
   if (latest) await refresh(deps, latest);
 
   const id = tokens.id();
+  // What takes long runs after answering.
+  const prepares = builds.length > 0 || (!draft.rollbackOf
+    && (draft.services.some((s) => s.releaseCommand) || backupsBeforeDeploy(deps, draft.appId, draft.environment).length > 0));
   const deployment: Deployment = {
     ...draft,
     id,
-    status: builds.length ? 'building' : 'running',
+    status: prepares ? 'building' : 'running',
     createdBy: actor.login,
     createdAt: now().toISOString(),
     services: draft.services.map((s) => ({ ...s, labels: { ...s.labels, [DEPLOYMENT_LABEL]: id } })),
@@ -281,9 +343,11 @@ async function launch(deps: Deps, actor: User, draft: Draft, repo: string, build
     store.audit(deployment.createdAt, actor.id, draft.rollbackOf ? 'deployment.rollback' : 'deployment.created', `${draft.appId}:${draft.environment}:${draft.releaseTag}`);
   });
 
+  for (const note of notes) record(deps, id, note);
+
   let done: Promise<unknown> = Promise.resolve();
-  if (builds.length) {
-    done = queue = queue.then(() => buildAndApply(deps, deployment, repo, builds)).catch((error) => console.error(error));
+  if (prepares) {
+    done = queue = queue.then(() => prepareAndApply(deps, deployment, repo, builds)).catch((error) => console.error(error));
   } else {
     try {
       await apply(deps, deployment);
@@ -306,9 +370,13 @@ export async function deploy(deps: Deps, actor: User, appId: string, environment
   const app = requireDeploy(deps, actor, appId, environment);
   confirmAction(deps, appId, environment, input.confirm);
   const project = deps.store.project(app.projectId)!;
-  if (!deps.store.components(appId).length) throw new DomainError('invalid_config', 'The app has no components.');
-  const { services, revisions, builds } = await plan(deps, app, project.slug, environment, input.releaseTag);
-  return launch(deps, actor, { appId, environment, releaseTag: input.releaseTag ?? 'fixed', services, envRevisions: revisions }, app.repo, builds);
+  if (!app.composeFile && !deps.store.components(appId).length) throw new DomainError('invalid_config', 'The app has no components.');
+  const { services, revisions, builds, missing, ignored } = await plan(deps, app, project.slug, environment, input.releaseTag);
+  const notes = [
+    ...missing.map((name) => `WARNING ${name} is not in ${app.composeFile} any more: it keeps running until you delete it.`),
+    ...ignored.map((mount) => `WARNING ${mount} is a folder of a computer, not a named volume: it is not mounted.`),
+  ];
+  return launch(deps, actor, { appId, environment, releaseTag: input.releaseTag ?? 'fixed', services, envRevisions: revisions }, app.repo, builds, notes);
 }
 
 /** Applies again the image, variables and configuration of an earlier deployment. */
@@ -332,7 +400,7 @@ export async function environmentState(deps: Deps, actor: User, appId: string, e
 
   const components = await Promise.all(store.components(appId).map(async (component) => {
     const service = history[0]?.services.find((s) => s.componentId === component.id);
-    const status = service ? await docker.status(service.name, history[0]!.id) : undefined;
+    const status = service ? await docker.status(service.name, revisionOf(deps, service), history[0]!.createdAt) : undefined;
     const applied = live?.services.find((s) => s.componentId === component.id);
     const config = store.config(component.id, environment);
     const pending = !!live && (!applied || live.envRevisions[component.id] !== config.revision

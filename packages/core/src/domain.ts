@@ -58,10 +58,25 @@ export interface ApiToken { id: string; userId: string; name: string; scope: Api
 export interface BlobgateAccess { url: string; token: string }
 
 export interface Project { id: string; slug: string; name: string }
-export interface App { id: string; projectId: string; slug: string; repo: string }
+export interface App {
+  id: string;
+  projectId: string;
+  slug: string;
+  repo: string;
+  /** Compose file of the repository that defines the components; each deploy reads it again. */
+  composeFile?: string;
+}
 /** release: image published by each release. build: built by the panel. fixed: fixed tag (databases). */
 export type Source = 'release' | 'build' | 'fixed';
 export type UpdateOrder = 'start-first' | 'stop-first';
+export interface Requirement {
+  service: string;
+  kind: 'postgres' | 'mysql' | 'mariadb' | 'mongodb' | 'redis';
+  /** Image tag written in the compose file, to pick the version when creating the service. */
+  tag: string;
+  /** Variable the component reads the connection from. */
+  variable: string;
+}
 export interface Component {
   id: string;
   appId: string;
@@ -85,6 +100,20 @@ export interface Component {
   sharedNetwork?: boolean;
   /** Configuration files mounted as Docker configs. */
   files?: ConfigFile[];
+  /** Stage of the Dockerfile to build. */
+  target?: string;
+  /** Build arguments written in the repository; build variables override them. */
+  buildArgs?: Record<string, string>;
+  /** Variables written in the repository; the panel's variables override them. */
+  defaults?: Record<string, string>;
+  /** Host name inside the container; accepts Swarm templates such as {{.Task.Slot}}. */
+  hostname?: string;
+  /** Runs once, with the new image, before the component is updated. */
+  releaseCommand?: string;
+  /** A JSON file with a "version": a built image only changes when that version does. */
+  versionFile?: string;
+  /** Databases its compose file declares: each one is met by connecting a service of the panel. */
+  requires?: Requirement[];
 }
 export interface Healthcheck { command: string; intervalSeconds: number; startSeconds: number }
 export interface ConfigFile { path: string; content: string }
@@ -143,6 +172,8 @@ export interface ServiceSpec {
   domain?: string;
   aliases?: string[];
   command?: string[];
+  hostname?: string;
+  releaseCommand?: string;
   healthcheck?: Healthcheck;
   stopGraceSeconds?: number;
   sharedNetwork?: boolean;
@@ -194,7 +225,7 @@ export type Retention = { kind: 'forever' } | ({ kind: 'for' } & Duration) | { k
 export interface S3Target { url: string; app: string; token: string; prefix: string }
 export type BackupPreset = 'postgres' | 'mysql' | 'mariadb' | 'mongodb' | 'redis' | 'custom';
 export type JobTask =
-  | { type: 'backup'; preset: BackupPreset; command?: string; restoreCommand?: string; s3: S3Target; retention: Retention }
+  | { type: 'backup'; preset: BackupPreset; command?: string; restoreCommand?: string; s3: S3Target; retention: Retention; beforeDeploy?: boolean }
   | { type: 'command'; command: string }
   | { type: 'http'; method: 'GET' | 'POST'; url: string };
 export interface Job {

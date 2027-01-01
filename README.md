@@ -28,6 +28,7 @@ See [docs/installation.md](docs/installation.md).
 
 - [Installation](docs/installation.md)
 - [Operations](docs/operations.md): databases, backups, several servers and known limits
+- [Compose file](docs/compose.md): describe an app's services from its repository
 - [Glossary](docs/glossary.md): the harbor names used in the panel and what each one is
 - [API](docs/api.md): tokens, scopes and common requests
 - [Development](docs/development.md)

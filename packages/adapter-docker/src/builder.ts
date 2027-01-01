@@ -14,8 +14,9 @@ const TIMEOUT = 45 * 60_000;
  * pushed straight to the registry and neither image nor cache stays on the server.
  */
 export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [] }, limits = { memory: '2g', cpus: 1.5 }): Builder {
+  const cache = (image: string) => `type=registry,ref=${image}:buildcache`;
   return {
-    async build({ image, tag, repo, ref, gitToken, dockerfile, context, args, auth, onLog }) {
+    async build({ image, tag, repo, ref, gitToken, dockerfile, context, args, target, cacheFrom, auth, onLog }) {
       const config = await mkdtemp(join(tmpdir(), 'build-'));
       const env = { ...process.env, DOCKER_CONFIG: config, GIT_AUTH_TOKEN: gitToken, BUILDKIT_PROGRESS: 'plain' };
       const run = (parameters: string[]) =>
@@ -36,6 +37,9 @@ export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [
           await run(['buildx', 'build', '--builder', name, '--push', '--provenance=false',
             '--secret', 'id=GIT_AUTH_TOKEN,env=GIT_AUTH_TOKEN', '--file', dockerfile, '--tag', `${image}:${tag}`,
             ...Object.entries(args).flatMap(([key, value]) => ['--build-arg', `${key}=${value}`]),
+            ...(target ? ['--target', target] : []),
+            ...cacheFrom.flatMap((from) => ['--cache-from', cache(from)]),
+            '--cache-to', `${cache(image)},mode=max`,
             `https://github.com/${repo}.git#${ref}${subdirectory && `:${subdirectory}`}`]);
         } finally {
           await run(['buildx', 'rm', '--force', name]).catch((error: Error) => onLog(`Could not remove the builder: ${error.message}\n`));

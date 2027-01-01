@@ -24,6 +24,12 @@ export function ComponentFields({ value, fixedName, port, image }: { value?: Com
         {source === 'release' && <TextField name="tagTemplate" label={t('Tag format')} hint={t('{tag} or sha-{commit}')} defaultValue={value?.tagTemplate ?? '{tag}'} />}
         {source === 'build' && <TextField name="dockerfile" label="Dockerfile" defaultValue={value?.dockerfile ?? 'Dockerfile'} />}
         {source === 'build' && <TextField name="context" label={t('Context folder')} defaultValue={value?.context ?? '.'} />}
+        {source === 'build' && <TextField name="target" label={t('Dockerfile stage')} hint={t('Empty: the last one')} defaultValue={value?.target} />}
+        {source === 'build' && (
+          <TextField name="versionFile" label={t('Update only when this version changes')} hint={t('A file with a "version", e.g. apps/bot/package.json. Empty: on every new commit.')} defaultValue={value?.versionFile} />
+        )}
+        <TextField name="releaseCommand" label={t('Command before each deployment')} hint={t('Runs once with the new image, e.g. database migrations')} defaultValue={value?.releaseCommand} />
+        <TextField name="hostname" label={t('Host name')} hint={t('e.g. worker-{slot} gives each replica a stable name', { slot: '{{.Task.Slot}}' })} defaultValue={value?.hostname} />
         <TextField name="volumePath" label={t('Folder with persistent data')} defaultValue={value?.volumePath}
           hint={t('e.g. /var/lib/postgresql. The panel never deletes that data.')} />
         <SelectField name="updateOrder" label={t('When updating')} defaultValue={value?.updateOrder ?? 'start-first'}
@@ -50,11 +56,15 @@ export function ComponentFields({ value, fixedName, port, image }: { value?: Com
   );
 }
 
-/** Empty fields are omitted so the server applies its default. */
-export const componentFrom = (values: Record<string, string>, name = values.name) => {
+/** Empty fields are omitted so the server applies its default; what has no field is kept. */
+export const componentFrom = (values: Record<string, string>, name = values.name, current?: ComponentDetail) => {
   const { image, internalPort, source, tagTemplate, fixedTag, dockerfile, context, updateOrder, volumePath } = values;
+  const { target, versionFile, releaseCommand, hostname } = values;
   const { command, stopGraceSeconds, healthCommand, healthInterval, healthStart } = values;
-  const all = { name, image, internalPort, source, tagTemplate, fixedTag, dockerfile, context, updateOrder, volumePath, command, stopGraceSeconds };
+  const all = {
+    name, image, internalPort, source, tagTemplate, fixedTag, dockerfile, context, updateOrder, volumePath, command, stopGraceSeconds,
+    target, versionFile, releaseCommand, hostname, buildArgs: current?.buildArgs, defaults: current?.defaults,
+  };
   const files = [0, 1, 2, 3, 4].flatMap((i) => (values[`filePath${i}`] ? [{ path: values[`filePath${i}`]!, content: values[`fileContent${i}`] ?? '' }] : []));
   return {
     ...Object.fromEntries(Object.entries(all).filter(([, v]) => v)),

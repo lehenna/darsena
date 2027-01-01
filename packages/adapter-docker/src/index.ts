@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DEPLOYMENT_LABEL, DomainError, type Orchestrator, type ServiceSpec } from '@deploy/core';
+import { DEPLOYMENT_LABEL, DomainError, REVISION_LABEL, type Orchestrator, type ServiceSpec } from '@deploy/core';
 import { authHeader, demux, dockerClient, query, type DockerTarget } from './client.ts';
 import { traefikLabels } from './traefik.ts';
 
@@ -23,8 +23,10 @@ export function serviceBody(spec: ServiceSpec, configIds: Record<string, string>
       ContainerSpec: {
         Image: spec.image,
         Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
-        Labels: spec.labels,
+        // The deployment label stays on the service only: on the container it would restart it on every deploy.
+        Labels: Object.fromEntries(Object.entries(spec.labels).filter(([key]) => key !== DEPLOYMENT_LABEL)),
         ...(spec.command && { Args: spec.command }),
+        ...(spec.hostname && { Hostname: spec.hostname }),
         ...(health && {
           Healthcheck: {
             Test: ['CMD-SHELL', health.command], Interval: health.intervalSeconds * SECOND, Timeout: 5 * SECOND,
@@ -220,19 +222,21 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
       await ok('POST', `/services/${current.ID}/update?version=${current.Version.Index}`, next, credentials);
     },
 
-    async status(name, deploymentId) {
+    async status(name, revision, since) {
       const current = await service(name);
       if (!current) return { exists: false, desired: 0, running: 0, current: 0, failures: 0 };
       const tasks: any[] = await ok('GET', `/tasks?filters=${query({ service: [current.Spec.Name] })}`);
-      const mine = (task: any) => task.Spec.ContainerSpec.Labels?.[DEPLOYMENT_LABEL] === deploymentId;
+      const mine = (task: any) => task.Spec.ContainerSpec.Labels?.[REVISION_LABEL] === revision;
+      // What happened before this deployment says nothing about it.
+      const recent = (at?: string) => !!at && Date.parse(at) >= Date.parse(since);
       const running = tasks.filter((t) => t.Status.State === 'running' && t.DesiredState === 'running');
       return {
         exists: true,
         desired: current.Spec.Mode.Replicated?.Replicas ?? 0,
         running: running.length,
         current: running.filter(mine).length,
-        failures: tasks.filter((t) => mine(t) && ['failed', 'rejected'].includes(t.Status.State)).length,
-        updateState: current.UpdateStatus?.State,
+        failures: tasks.filter((t) => mine(t) && recent(t.CreatedAt) && ['failed', 'rejected'].includes(t.Status.State)).length,
+        updateState: recent(current.UpdateStatus?.StartedAt) ? current.UpdateStatus.State : undefined,
       };
     },
 
