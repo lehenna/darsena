@@ -1,5 +1,5 @@
 import type { AppDetail, EnvironmentDef, Member, ProjectCard } from '@deploy/contracts';
-import { Chips, Loading, Notice, PageHeader, SelectField, Tabs } from '@deploy/ui';
+import { Chips, Loading, Notice, PageHeader, SelectField, t, Tabs } from '@deploy/ui';
 import { useState } from 'react';
 import { ConfigTab } from './ConfigTab.tsx';
 import { DeployTab } from './DeployTab.tsx';
@@ -28,24 +28,24 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
   const component = data.components.find((c) => c.id === componentId) ?? data.components[0]!;
   const phrase = `${data.project.slug}/${data.slug}`;
   const sections: { value: Section; label: string }[] = [
-    { value: 'deploy', label: 'Despliegue' },
-    { value: 'links', label: 'Conexiones' },
-    ...(operate ? [{ value: 'vars' as const, label: 'Variables' }] : []),
-    { value: 'config', label: 'Configuración' },
-    ...(operate ? [{ value: 'jobs' as const, label: 'Tareas y backups' }, { value: 'logs' as const, label: 'Logs' }] : []),
+    { value: 'deploy', label: t('Deployment') },
+    { value: 'links', label: t('Connections') },
+    ...(operate ? [{ value: 'vars' as const, label: t('Variables') }] : []),
+    { value: 'config', label: t('Configuration') },
+    ...(operate ? [{ value: 'jobs' as const, label: t('Jobs and backups') }, { value: 'logs' as const, label: t('Logs') }] : []),
   ];
   const scope = `${component.id}:${environment.slug}`;
   const service = data.repo.startsWith('service:');
 
   return (
     <>
-      <PageHeader title={data.slug} subtitle={service ? KIND_LABEL[data.repo.slice(8)] : data.repo} back={{ label: data.project.name, onClick: () => onBack(data.project.id) }} />
-      <Tabs label="Entorno" value={environment.slug} onChange={setChosen} tabs={environments.data.map((e) => ({ value: e.slug, label: e.name }))} />
+      <PageHeader title={data.slug} subtitle={service ? t(KIND_LABEL[data.repo.slice(8)]!) : data.repo} back={{ label: data.project.name, onClick: () => onBack(data.project.id) }} />
+      <Tabs label={t('Environment')} value={environment.slug} onChange={setChosen} tabs={environments.data.map((e) => ({ value: e.slug, label: e.name }))} />
       <AppStatus key={environment.slug} appId={data.id} environment={environment.slug} />
-      <Tabs label="Sección" value={section} onChange={setSection} tabs={sections} />
+      <Tabs label={t('Section')} value={section} onChange={setSection} tabs={sections} />
       {error && <Notice tone="danger">{error}</Notice>}
       {section !== 'deploy' && section !== 'links' && data.components.length > 1 && (
-        <SelectField name="component" label="Componente" defaultValue={component.id} onChange={setComponentId}
+        <SelectField name="component" label={t('Component')} defaultValue={component.id} onChange={setComponentId}
           options={data.components.map((c) => ({ value: c.id, label: c.name }))} />
       )}
       {section === 'deploy' && (

@@ -1,5 +1,5 @@
 import type { Member, RegistrySettings } from '@deploy/contracts';
-import { Button, Form, Loading, Muted, Notice, PageHeader, Panel, SecretField, TextField } from '@deploy/ui';
+import { Button, Form, Loading, Muted, Notice, PageHeader, Panel, SecretField, t, TextField } from '@deploy/ui';
 import { api } from '../api.ts';
 import { PanelBackup } from './PanelBackup.tsx';
 import { PLACES } from './glossary.ts';
@@ -9,19 +9,19 @@ export function Settings({ me }: { me: Member }) {
   const { data, error, act } = useLoad<RegistrySettings>('/settings/registry');
   return (
     <>
-      <PageHeader title={PLACES.settings.name} term={PLACES.settings.term} />
+      <PageHeader title={t(PLACES.settings.name)} term={t(PLACES.settings.term)} />
       {error && <Notice tone="danger">{error}</Notice>}
-      <Panel title="Registro de imágenes (GHCR)">
+      <Panel title={t('Image registry (GHCR)')}>
         {!data ? <Loading /> : (
           <>
-            <Muted>{data.hasToken ? `Configurado para ${data.user}.` : 'Sin configurar: no se pueden descargar imágenes privadas ni construir.'}</Muted>
+            <Muted>{data.hasToken ? t('Configured for {user}.', { user: data.user ?? '' }) : t('Not configured: private images cannot be pulled and nothing can be built.')}</Muted>
             {me.role === 'super_admin' ? (
               <Form onSubmit={(values, form) => act(async () => { await api('PUT', '/settings/registry', values); form.reset(); })}>
-                <TextField name="user" label="Usuario de GitHub" defaultValue={data.user} required />
-                <SecretField name="token" label="Token clásico" hint="Permisos read:packages y write:packages" required />
-                <div><Button intent="primary" submit>Guardar</Button></div>
+                <TextField name="user" label={t('GitHub user')} defaultValue={data.user} required />
+                <SecretField name="token" label={t('Classic token')} hint={t('read:packages and write:packages permissions')} required />
+                <div><Button intent="primary" submit>{t('Save')}</Button></div>
               </Form>
-            ) : <Muted>Solo un super admin puede cambiarlo.</Muted>}
+            ) : <Muted>{t('Only a super admin can change it.')}</Muted>}
           </>
         )}
       </Panel>

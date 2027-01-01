@@ -22,18 +22,18 @@ Files are kept in `/opt/darsena` (or `~/darsena`; `DARSENA_DIR` changes it). `DA
 
 ## First sign-in
 
-1. Open the address the installer shows and paste the start token.
+1. Open the address the installer shows and paste the setup token.
 2. Create a GitHub App as the wizard explains, with **Contents**, **Metadata** and **Checks** read-only and the callback
    URL the wizard shows.
-3. Sign in with GitHub. The first person becomes the owner; everyone else must be added under *Miembros*.
-4. To deploy private images, add a classic token with `read:packages` under *Ajustes*.
+3. Sign in with GitHub. The first person becomes the owner; everyone else must be added under *Members*.
+4. To deploy private images, add a classic token with `read:packages` under *Settings*.
 
 ## Domains and certificates
 
-Register each domain under *Dominios* and choose automatic (Let's Encrypt over HTTP, for public sites) or your own
+Register each domain under *Domains* and choose automatic (Let's Encrypt over HTTP, for public sites) or your own
 certificate and key, such as a Cloudflare origin certificate (valid only behind its proxy).
 
 ## Uninstall
 
-Run the installer again and choose *Desinstalar*. It removes the panel; the apps it deployed keep running, and the data
+Run the installer again and choose *Uninstall*. It removes the panel; the apps it deployed keep running, and the data
 volume and the master key are kept.

@@ -9,10 +9,16 @@ pnpm check    # types, UI boundary, tests and build
 sh deploy/test-install.sh
 ```
 
-With `pnpm dev`, the setup wizard asks for the start token printed in the terminal; any client secret works, the
+With `pnpm dev`, the setup wizard asks for the setup token printed in the terminal; any client secret works, the
 organization is `acme` and the client id `Iv1.local`.
 
 `deploy/test-docker.sh` runs the installer against a real Docker and Swarm. It changes the machine, so it only runs in CI.
+
+## Languages
+
+The code writes every text once, in English, through `t()` or `msg()`; errors of the server carry the English template
+and its values. Spanish lives in `apps/web/src/locales/es.ts`, and `apps/web/test/i18n.test.ts` fails when a text has no
+translation or a translation is no longer used.
 
 ## Website and demo
 

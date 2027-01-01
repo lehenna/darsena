@@ -1,4 +1,5 @@
 import type { ApiError } from '@deploy/contracts';
+import { msg, t } from '@deploy/ui';
 
 export class RequestError extends Error {
   status: number;
@@ -15,8 +16,8 @@ export async function api<T = void>(method: string, path: string, body?: unknown
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
-    const detail = (await response.json().catch(() => undefined)) as ApiError | undefined;
-    throw new RequestError(response.status, detail?.error.message ?? 'No se pudo completar la petición.');
+    const failure = (await response.json().catch(() => undefined)) as ApiError | undefined;
+    throw new RequestError(response.status, t(failure?.error.detail ?? failure?.error.message ?? msg('The request could not be completed.')));
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }

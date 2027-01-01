@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { inspectCertificate } from '@deploy/adapter-crypto';
 import type { Certificates } from '@deploy/core';
 
-/** Escribe los certificados propios en la carpeta que Traefik vigila. */
+/** Writes the custom certificates to the folder Traefik watches. */
 export function certificateFiles(directory: string, mountedAs: string): Certificates {
   const write = (file: string, content: string) => {
     const temporary = join(directory, `.${file}.tmp`);
@@ -21,7 +21,7 @@ export function certificateFiles(directory: string, mountedAs: string): Certific
         keep.add(`${name}.crt`).add(`${name}.key`);
         return { certFile: `${mountedAs}/${name}.crt`, keyFile: `${mountedAs}/${name}.key` };
       });
-      // JSON es YAML válido.
+      // JSON is valid YAML.
       write('certificates.yml', JSON.stringify({ tls: { certificates: entries } }));
       for (const file of readdirSync(directory)) if (!keep.has(file)) rmSync(join(directory, file), { force: true });
     },

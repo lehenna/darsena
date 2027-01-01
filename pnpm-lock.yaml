@@ -320,6 +320,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@deploy/core':
+        specifier: workspace:*
+        version: link:../core
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -328,6 +331,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@deploy/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@fontsource-variable/national-park':
         specifier: ^6.0.2
         version: 6.0.2

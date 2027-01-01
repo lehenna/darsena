@@ -10,8 +10,8 @@ export interface DockerCli { command: string; prefix: string[] }
 const TIMEOUT = 45 * 60_000;
 
 /**
- * Cada build usa su propio BuildKit en contenedor y lo elimina al terminar: la imagen se
- * publica directa en el registro y en el servidor no quedan ni imagen ni caché.
+ * Each build uses its own containerized BuildKit and removes it when done: the image is
+ * pushed straight to the registry and neither image nor cache stays on the server.
  */
 export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [] }, limits = { memory: '2g', cpus: 1.5 }): Builder {
   return {
@@ -22,8 +22,8 @@ export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [
         new Promise<void>((resolve, reject) => {
           const child = spawn(cli.command, [...cli.prefix, ...parameters], { env, stdio: ['ignore', 'pipe', 'pipe'], timeout: TIMEOUT });
           for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', onLog);
-          child.on('error', () => reject(new DomainError('docker_error', 'No se pudo ejecutar Docker en el panel.')));
-          child.on('close', (code) => (code === 0 ? resolve() : reject(new DomainError('docker_error', `El build terminó con código ${code}.`))));
+          child.on('error', () => reject(new DomainError('docker_error', 'Could not run Docker in the panel.')));
+          child.on('close', (code) => (code === 0 ? resolve() : reject(new DomainError('docker_error', 'The build ended with code {code}.', { code: code ?? -1 }))));
         });
       const name = `darsena-build-${randomUUID().slice(0, 8)}`;
       try {
@@ -38,7 +38,7 @@ export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [
             ...Object.entries(args).flatMap(([key, value]) => ['--build-arg', `${key}=${value}`]),
             `https://github.com/${repo}.git#${ref}${subdirectory && `:${subdirectory}`}`]);
         } finally {
-          await run(['buildx', 'rm', '--force', name]).catch((error: Error) => onLog(`No se pudo eliminar el builder: ${error.message}\n`));
+          await run(['buildx', 'rm', '--force', name]).catch((error: Error) => onLog(`Could not remove the builder: ${error.message}\n`));
         }
       } finally {
         await rm(config, { recursive: true, force: true });

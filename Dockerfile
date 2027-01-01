@@ -1,4 +1,4 @@
-# El panel es JavaScript: se compila en la máquina que construye, para cualquier arquitectura.
+# The panel is JavaScript: it is compiled on the building machine, for any architecture.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 RUN npm install -g pnpm@12.25.1
 WORKDIR /app
@@ -13,7 +13,7 @@ LABEL org.opencontainers.image.source=https://github.com/lehenna/darsena \
       org.opencontainers.image.description="Self-hosted deployment panel for Docker Swarm" \
       org.opencontainers.image.version=$VERSION \
       org.opencontainers.image.licenses=MIT
-# El panel construye imágenes con buildx a través del socket de Docker.
+# The panel builds images with buildx through the Docker socket.
 RUN apk add --no-cache docker-cli docker-cli-buildx
 WORKDIR /app
 ENV NODE_ENV=production WEB_ROOT=apps/web/dist DATABASE_PATH=/data/dashboard.db

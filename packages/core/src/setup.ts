@@ -5,8 +5,8 @@ import type { Deps } from './ports.ts';
 export const setupStatus = ({ store }: Deps) => ({ initialized: store.isInitialized(), hasOwner: store.countUsers() > 0 });
 
 /**
- * Mientras no haya ningún usuario, crea un token de arranque nuevo para los logs.
- * Protege el asistente y el primer inicio de sesión frente a otros miembros del tailnet.
+ * While there are no users, creates a new setup token for the logs.
+ * It protects the wizard and the first sign-in from other members of the tailnet.
  */
 export function issueBootstrapToken({ store, tokens }: Deps): string | undefined {
   if (store.countUsers() > 0) return undefined;
@@ -18,22 +18,22 @@ export function issueBootstrapToken({ store, tokens }: Deps): string | undefined
 export function checkBootstrapToken({ store, tokens }: Deps, token: string | undefined): void {
   const expected = store.bootstrapHash();
   if (!token || !expected || !tokens.equals(tokens.hash(token), expected)) {
-    throw new DomainError('invalid_token', 'El token de arranque no es válido.');
+    throw new DomainError('invalid_token', 'The setup token is not valid.');
   }
 }
 
 export async function initialize(deps: Deps, token: string, app: GitHubApp): Promise<void> {
   const { store, github, now } = deps;
   checkBootstrapToken(deps, token);
-  const already = () => new DomainError('already_initialized', 'El sistema ya está inicializado.');
+  const already = () => new DomainError('already_initialized', 'The system is already set up.');
   if (store.isInitialized()) throw already();
 
   const found = await github.describeApp(app.appId, app.privateKey);
   if (found.owner.toLowerCase() !== app.org.toLowerCase()) {
-    throw new DomainError('invalid_app', `La GitHub App pertenece a "${found.owner}", no a "${app.org}".`);
+    throw new DomainError('invalid_app', 'The GitHub App belongs to "{owner}", not to "{org}".', { owner: found.owner, org: app.org });
   }
   if (found.clientId !== app.clientId) {
-    throw new DomainError('invalid_app', 'El Client ID no corresponde a ese App ID.');
+    throw new DomainError('invalid_app', 'The Client ID does not match that App ID.');
   }
   store.transaction(() => {
     if (store.isInitialized()) throw already();

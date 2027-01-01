@@ -14,7 +14,7 @@ export function signIn(deps: Deps, identity: GitHubIdentity, claim: string | und
       try {
         checkBootstrapToken(deps, claim);
       } catch {
-        throw new DomainError('claim_required', 'El primer inicio de sesión requiere el token de arranque.');
+        throw new DomainError('claim_required', 'The first sign-in requires the setup token.');
       }
       user = { id: tokens.id(), githubId: identity.id, login: identity.login, role: 'super_admin', active: true, createdAt: at.toISOString() };
       store.insertUser(user);
@@ -22,7 +22,7 @@ export function signIn(deps: Deps, identity: GitHubIdentity, claim: string | und
       store.audit(at.toISOString(), user.id, 'member.owner_created', identity.login);
     }
 
-    if (!user?.active) throw new DomainError('not_allowed', 'Esta cuenta de GitHub no está autorizada.');
+    if (!user?.active) throw new DomainError('not_allowed', 'This GitHub account is not authorized.');
     const { login, name, avatarUrl } = identity;
     if (user.login !== login || user.name !== name || user.avatarUrl !== avatarUrl) {
       user = { ...user, login, name, avatarUrl };

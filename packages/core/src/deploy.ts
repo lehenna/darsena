@@ -2,6 +2,7 @@ import { confirmAction, requireApp, requireEnvironment, requireRole } from './ac
 import { DomainError, splitCommand, type App, type Component, type Deployment, type Environment, type RegistryAuth, type ServiceSpec, type User } from './domain.ts';
 import { certificateFor, domainFor } from './domains.ts';
 import { connectionsFor, serviceAlias, serviceNetwork } from './links.ts';
+import { msg, render, type Message } from './message.ts';
 import type { BuildRequest, Deps } from './ports.ts';
 
 const TIMEOUT_MS = 10 * 60_000;
@@ -11,7 +12,7 @@ export const DEPLOYMENT_LABEL = 'darsena.deployment';
 
 export function githubApp({ store }: Deps) {
   const value = store.githubApp();
-  if (!value) throw new DomainError('not_initialized', 'Falta completar la configuración inicial.');
+  if (!value) throw new DomainError('not_initialized', 'The initial setup is not complete.');
   return value;
 }
 export function registryAuth(deps: Deps): RegistryAuth | undefined {
@@ -19,7 +20,7 @@ export function registryAuth(deps: Deps): RegistryAuth | undefined {
   return registryUser && registryToken ? { username: registryUser, password: registryToken } : undefined;
 }
 
-/** Docker limita los nombres de servicio a 63 caracteres. */
+/** Docker limits service names to 63 characters. */
 export function serviceName(deps: Deps, parts: string[]) {
   const full = parts.join('_');
   return full.length <= 63 ? full : `${full.slice(0, 54)}_${deps.tokens.hash(full).slice(0, 8).toLowerCase()}`;
@@ -38,15 +39,15 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
   const components = store.components(app.id);
   const { appId, privateKey } = githubApp(deps);
   const auth = registryAuth(deps);
-  if (!releaseTag && components.some((c) => c.source !== 'fixed')) throw new DomainError('invalid_config', 'Elige una release.');
+  if (!releaseTag && components.some((c) => c.source !== 'fixed')) throw new DomainError('invalid_config', 'Choose a release.');
   const gated = requireEnvironment(deps, environment).requireChecks && components.some((c) => c.source !== 'fixed');
   const needsCommit = gated || components.some((c) => c.source === 'build' || (c.source === 'release' && c.tagTemplate.includes('{commit}')));
   const commit = needsCommit ? await github.commitOf(appId, privateKey, app.repo, releaseTag!) : '';
   if (gated) {
     const checks = await github.checks(appId, privateKey, app.repo, commit);
-    if (!checks.ok) throw new DomainError('invalid_config', `El CI de ${releaseTag} no está en verde: ${checks.detail}`);
+    if (!checks.ok) throw new DomainError('invalid_config', 'CI for {release} is not passing: {detail}', { release: releaseTag!, detail: checks.detail });
   }
-  // Nombres de componente que usan otras apps del proyecto: ahí el alias corto sería ambiguo.
+  // Component names used by other apps of the project: there the short alias would be ambiguous.
   const taken = new Set(store.apps(app.projectId).filter((a) => a.id !== app.id).flatMap((a) => store.components(a.id).map((c) => c.name)));
 
   const nodes = await deps.docker.nodes();
@@ -59,9 +60,9 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
     const config = store.config(component.id, environment);
     const tag = imageTag(deps, app, component, environment, releaseTag ?? '', commit, variables);
     const digest = await registry.digest(component.image, tag, auth);
-    if (!digest && component.source !== 'build') throw new DomainError('image_missing', `La imagen ${component.image}:${tag} no está publicada.`);
+    if (!digest && component.source !== 'build') throw new DomainError('image_missing', 'The image {image} is not published.', { image: `${component.image}:${tag}` });
     if (!digest) {
-      if (!auth) throw new DomainError('invalid_config', 'Para construir imágenes falta el token de GHCR (Ajustes).');
+      if (!auth) throw new DomainError('invalid_config', 'Building images needs the GHCR token (Settings).');
       const same = builds.find((b) => b.request.image === component.image && b.request.tag === tag);
       if (same) same.componentIds.push(component.id);
       else builds.push({
@@ -73,11 +74,11 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
       });
     }
     const name = serviceName(deps, [projectSlug, app.slug, component.name, environment]);
-    // Los datos no viajan entre servidores: sin elegir, se quedan donde estaban.
+    // Data does not travel between servers: when unset, it stays where it was.
     let node = config.node;
     if (component.volumePath) {
       node ??= previous?.services.find((s) => s.componentId === component.id)?.node ?? (nodes.length === 1 ? nodes[0]!.hostname : undefined);
-      if (!node) throw new DomainError('invalid_config', `Elige en qué servidor viven los datos de ${component.name} (pestaña Configuración).`);
+      if (!node) throw new DomainError('invalid_config', 'Choose which server holds the data of {component} (Configuration tab).', { component: component.name });
     }
     revisions[component.id] = config.revision;
     const linked = connectionsFor(deps, component.id, environment);
@@ -99,7 +100,7 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
       healthcheck: component.healthcheck,
       stopGraceSeconds: component.stopGraceSeconds,
       sharedNetwork: component.sharedNetwork,
-      // Los Docker config no se editan: el nombre cambia con el contenido.
+      // Docker configs cannot be edited: the name changes with the content.
       files: component.files?.map((f) => ({ ...f, name: `${name.slice(0, 50)}_${deps.tokens.hash(f.path + f.content).replace(/[^a-z0-9]/gi, '').slice(0, 10)}` })),
       tailnetOnly: config.tailnetOnly,
       updateOrder: component.updateOrder,
@@ -114,7 +115,7 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
   return { services, revisions, builds };
 }
 
-/** Una imagen construida depende del commit, del entorno y de sus variables de build. */
+/** A built image depends on the commit, the environment and its build variables. */
 function imageTag(deps: Deps, app: App, component: Component, environment: Environment, release: string, commit: string, variables: { key: string; value: string; build: boolean }[]) {
   if (component.source === 'fixed') return component.fixedTag!;
   if (component.source === 'release') return component.tagTemplate.replaceAll('{tag}', release).replaceAll('{commit}', commit);
@@ -123,13 +124,13 @@ function imageTag(deps: Deps, app: App, component: Component, environment: Envir
   return `${release.replace(/[^\w.-]/g, '-').slice(0, 80)}-${environment}-${hash}`;
 }
 
-/** Una línea con hora por paso; lo que ya es secreto llega tapado. */
+/** One timestamped line per step; secrets arrive already masked. */
 function record({ store, now }: Deps, id: string, text: string) {
   const stamped = text.split('\n').filter(Boolean).map((line) => `${now().toISOString()} ${line}\n`).join('');
   store.setDeploymentLog(id, (store.deploymentLog(id) + stamped).slice(-LOG_LIMIT));
 }
 
-/** Junta la salida del build en líneas enteras y la guarda como mucho dos veces por segundo. */
+/** Gathers the build output into whole lines and saves it at most twice a second. */
 function recorder(deps: Deps, id: string, secrets: () => string[]) {
   let partial = '';
   let waiting = '';
@@ -151,42 +152,42 @@ function recorder(deps: Deps, id: string, secrets: () => string[]) {
   return { write, flush };
 }
 
-/** Actualiza el estado de un despliegue en curso mirando lo que hace Docker. */
+/** Updates the state of a deployment in progress by looking at what Docker is doing. */
 export async function refresh(deps: Deps, deployment: Deployment): Promise<Deployment> {
   if (deployment.status !== 'running') return deployment;
   const { store, docker, now } = deps;
   const statuses = await Promise.all(deployment.services.map((s) => docker.status(s.name, deployment.id)));
 
   let status: Deployment['status'] | undefined;
-  let message: string | undefined;
+  let message: Message | undefined;
   if (statuses.some((s) => s.updateState?.startsWith('rollback'))) {
     status = 'rolled_back';
-    message = 'Las réplicas nuevas fallaron y Swarm volvió a la versión anterior.';
+    message = msg('The new replicas failed and Swarm went back to the previous version.');
   } else if (statuses.some((s) => s.updateState === 'paused' || s.failures >= MAX_FAILURES)) {
     status = 'failed';
-    message = 'Las réplicas nuevas no se mantienen en marcha. Revisa los logs.';
+    message = msg('The new replicas do not stay up. Check the logs.');
   } else if (statuses.every((s, i) => s.exists && s.current >= deployment.services[i]!.replicas)) {
     status = 'succeeded';
   } else if (now().getTime() - Date.parse(deployment.createdAt) > TIMEOUT_MS) {
     status = 'failed';
-    message = 'No terminó en 10 minutos.';
+    message = msg('It did not finish in 10 minutes.');
   }
-  const progress = deployment.services.map((s, i) => `==> ${s.component}: ${statuses[i]!.current}/${s.replicas} réplicas nuevas en marcha`);
+  const progress = deployment.services.map((s, i) => `==> ${s.component}: ${statuses[i]!.current}/${s.replicas} new replicas running`);
   const known = store.deploymentLog(deployment.id);
   for (const line of progress) {
-    // Solo cuando cambia respecto a lo último que se anotó de ese componente.
+    // Only when it differs from the last thing recorded for that component.
     const prefix = line.slice(0, line.indexOf(':') + 1);
     const last = known.split('\n').findLast((l) => l.includes(prefix));
     if (!last?.endsWith(line)) record(deps, deployment.id, line);
   }
   if (!status) return deployment;
-  if (status === 'succeeded') record(deps, deployment.id, '==> Despliegue correcto.');
+  if (status === 'succeeded') record(deps, deployment.id, '==> Deployment succeeded.');
   else {
-    record(deps, deployment.id, `ERROR ${message}`);
-    // Lo que escribió cada servicio suele explicar el fallo.
+    record(deps, deployment.id, `ERROR ${render(message!)}`);
+    // What each service wrote usually explains the failure.
     for (const service of deployment.services) {
       const output = await docker.logs(service.name, { lines: 30 }).catch(() => '');
-      if (output) record(deps, deployment.id, `==> Últimas líneas de ${service.component}:\n${output.replace(/^\S+Z /gm, '')}`);
+      if (output) record(deps, deployment.id, `==> Last lines of ${service.component}:\n${output.replace(/^\S+Z /gm, '')}`);
     }
   }
   const next = { ...deployment, status, message, finishedAt: now().toISOString() };
@@ -196,34 +197,34 @@ export async function refresh(deps: Deps, deployment: Deployment): Promise<Deplo
 
 async function apply(deps: Deps, deployment: Deployment) {
   const auth = registryAuth(deps);
-  // Dos servicios sobre los mismos datos los corrompen; un nombre mal escrito arrancaría vacío.
+  // Two services over the same data corrupt it; a mistyped name would start empty.
   const live = deps.store.deployments(deployment.appId, deployment.environment, 20).find((d) => d.status === 'succeeded');
   for (const { componentId, component, name, volume, node } of deployment.services) {
     if (!volume) continue;
-    // Cambiar de servidor sin indicar un volumen arrancaría con los datos vacíos.
+    // Changing servers without naming a volume would start with empty data.
     const before = live?.services.find((s) => s.componentId === componentId)?.node;
     if (!volume.external && before && before !== node) {
-      throw new DomainError('conflict', `Los datos de ${component} están en ${before}. Restaura una copia en ${node} e indica ese volumen.`);
+      throw new DomainError('conflict', 'The data of {component} is on {before}. Restore a copy on {node} and name that volume.', { component, before, node: node! });
     }
     if (!volume.external) continue;
     const { exists, users } = await deps.docker.volume(volume.name, node);
-    if (!exists) throw new DomainError('conflict', `El volumen "${volume.name}" no existe en ${node ?? 'el servidor'}.`);
+    if (!exists) throw new DomainError('conflict', 'The volume "{volume}" does not exist on {node}.', { volume: volume.name, node: node ?? msg('the server', {}) });
     const others = users.filter((user) => user !== name);
-    if (others.length) throw new DomainError('conflict', `El volumen "${volume.name}" lo usa ${others.join(', ')}. Detén ese servicio antes.`);
+    if (others.length) throw new DomainError('conflict', 'The volume "{volume}" is used by {users}. Stop that service first.', { volume: volume.name, users: others.join(', ') });
   }
-  record(deps, deployment.id, `==> Preparando la red ${deployment.services[0]!.network.name}`);
+  record(deps, deployment.id, `==> Preparing the network ${deployment.services[0]!.network.name}`);
   await deps.docker.ensureNetwork(deployment.services[0]!.network.name);
   for (const service of deployment.services) {
-    record(deps, deployment.id, `==> Aplicando ${service.component}: ${service.image.split('@')[0]}`);
+    record(deps, deployment.id, `==> Applying ${service.component}: ${service.image.split('@')[0]}`);
     for (const network of service.networks ?? []) await deps.docker.ensureNetwork(network.name);
     await deps.docker.apply(service, auth);
   }
-  record(deps, deployment.id, '==> Docker está descargando la imagen y arrancando las réplicas.');
+  record(deps, deployment.id, '==> Docker is pulling the image and starting the replicas.');
 }
 
-const failure = (error: unknown) => (error instanceof DomainError ? error.message : 'Docker rechazó el despliegue.');
+const failure = (error: unknown) => (error instanceof DomainError ? error.detail : msg('Docker rejected the deployment.'));
 
-/** Los builds van de uno en uno para no quitarle CPU a las apps. */
+/** Builds run one at a time so they do not take CPU from the apps. */
 let queue: Promise<unknown> = Promise.resolve();
 
 async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, builds: PendingBuild[]) {
@@ -236,12 +237,12 @@ async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, b
     for (const { componentIds, request } of builds) {
       const gitToken = await github.cloneToken(appId, privateKey, repo);
       secrets = [auth.password, gitToken];
-      onLog(`==> Construyendo ${request.image}:${request.tag}\n`);
+      onLog(`==> Building ${request.image}:${request.tag}\n`);
       await builder.build({ ...request, gitToken, auth, onLog });
-      onLog(`\n==> Imagen publicada: ${request.image}:${request.tag}\n`);
+      onLog(`\n==> Image published: ${request.image}:${request.tag}\n`);
       flush();
       const digest = await registry.digest(request.image, request.tag, auth);
-      if (!digest) throw new DomainError('image_missing', 'El build terminó pero la imagen no aparece en GHCR.');
+      if (!digest) throw new DomainError('image_missing', 'The build finished but the image does not show up in GHCR.');
       for (const service of deployment.services.filter((s) => componentIds.includes(s.componentId))) {
         service.image = `${request.image}:${request.tag}@${digest}`;
       }
@@ -251,9 +252,9 @@ async function buildAndApply(deps: Deps, deployment: Deployment, repo: string, b
     flush();
     await apply(deps, running);
   } catch (error) {
-    onLog(`\nERROR ${error instanceof Error ? error.message : 'El build falló.'}\n`);
+    onLog(`\nERROR ${error instanceof Error ? error.message : 'The build failed.'}\n`);
     flush();
-    store.saveDeployment({ ...deployment, status: 'failed', message: error instanceof DomainError ? error.message : 'El build falló. Revisa el registro.', finishedAt: now().toISOString() });
+    store.saveDeployment({ ...deployment, status: 'failed', message: error instanceof DomainError ? error.detail : msg('The build failed. Check the log.'), finishedAt: now().toISOString() });
   }
 }
 
@@ -275,7 +276,7 @@ async function launch(deps: Deps, actor: User, draft: Draft, repo: string, build
   };
   store.transaction(() => {
     const busy = store.deployments(draft.appId, draft.environment, 1)[0]?.status;
-    if (busy === 'running' || busy === 'building') throw new DomainError('conflict', 'Ya hay un despliegue en curso en este entorno.');
+    if (busy === 'running' || busy === 'building') throw new DomainError('conflict', 'There is already a deployment in progress in this environment.');
     store.insertDeployment(deployment);
     store.audit(deployment.createdAt, actor.id, draft.rollbackOf ? 'deployment.rollback' : 'deployment.created', `${draft.appId}:${draft.environment}:${draft.releaseTag}`);
   });
@@ -287,7 +288,7 @@ async function launch(deps: Deps, actor: User, draft: Draft, repo: string, build
     try {
       await apply(deps, deployment);
     } catch (error) {
-      record(deps, id, `ERROR ${failure(error)}`);
+      record(deps, id, `ERROR ${render(failure(error))}`);
       store.saveDeployment({ ...deployment, status: 'failed', message: failure(error), finishedAt: now().toISOString() });
       throw error;
     }
@@ -305,17 +306,17 @@ export async function deploy(deps: Deps, actor: User, appId: string, environment
   const app = requireDeploy(deps, actor, appId, environment);
   confirmAction(deps, appId, environment, input.confirm);
   const project = deps.store.project(app.projectId)!;
-  if (!deps.store.components(appId).length) throw new DomainError('invalid_config', 'La app no tiene componentes.');
+  if (!deps.store.components(appId).length) throw new DomainError('invalid_config', 'The app has no components.');
   const { services, revisions, builds } = await plan(deps, app, project.slug, environment, input.releaseTag);
-  return launch(deps, actor, { appId, environment, releaseTag: input.releaseTag ?? 'fija', services, envRevisions: revisions }, app.repo, builds);
+  return launch(deps, actor, { appId, environment, releaseTag: input.releaseTag ?? 'fixed', services, envRevisions: revisions }, app.repo, builds);
 }
 
-/** Vuelve a aplicar imagen, variables y configuración de un despliegue anterior. */
+/** Applies again the image, variables and configuration of an earlier deployment. */
 export async function rollback(deps: Deps, actor: User, deploymentId: string, confirm?: string) {
   const target = deps.store.deployment(deploymentId);
-  if (!target) throw new DomainError('not_found', 'El despliegue no existe.');
+  if (!target) throw new DomainError('not_found', 'The deployment does not exist.');
   const app = requireDeploy(deps, actor, target.appId, target.environment);
-  if (target.status !== 'succeeded') throw new DomainError('conflict', 'Solo se puede volver a un despliegue correcto.');
+  if (target.status !== 'succeeded') throw new DomainError('conflict', 'You can only return to a successful deployment.');
   confirmAction(deps, target.appId, target.environment, confirm);
   const { appId, environment, releaseTag, services, envRevisions } = target;
   return launch(deps, actor, { appId, environment, releaseTag, services, envRevisions, rollbackOf: target.id }, app.repo, []);
@@ -348,7 +349,7 @@ export async function environmentState(deps: Deps, actor: User, appId: string, e
   return {
     liveRelease: live?.releaseTag,
     components,
-    // El spec lleva las variables: nunca sale del servidor.
+    // The spec carries the variables: it never leaves the server.
     deployments: history.map(({ services, envRevisions, appId: _app, environment: _env, ...summary }) => ({
       ...summary,
       images: services.map((s) => s.image),
@@ -358,9 +359,9 @@ export async function environmentState(deps: Deps, actor: User, appId: string, e
 
 export async function deploymentLog(deps: Deps, actor: User, deploymentId: string) {
   const deployment = deps.store.deployment(deploymentId);
-  if (!deployment) throw new DomainError('not_found', 'El despliegue no existe.');
+  if (!deployment) throw new DomainError('not_found', 'The deployment does not exist.');
   requireApp(deps, actor, deployment.appId, 'deployer');
-  // Mirar el registro también avanza el estado: así los pasos salen en vivo.
+  // Reading the log also advances the state: that is how the steps show up live.
   const { status } = await refresh(deps, deployment);
   return { log: deps.store.deploymentLog(deploymentId), status };
 }
@@ -368,7 +369,7 @@ export async function deploymentLog(deps: Deps, actor: User, deploymentId: strin
 function deployedService(deps: Deps, appId: string, environment: Environment, componentId: string) {
   const service = deps.store.deployments(appId, environment, 20)
     .flatMap((d) => d.services).find((s) => s.componentId === componentId);
-  if (!service) throw new DomainError('not_found', 'Ese componente todavía no está desplegado aquí.');
+  if (!service) throw new DomainError('not_found', 'That component has not been deployed here yet.');
   return service;
 }
 
@@ -388,7 +389,7 @@ export async function restartComponent(deps: Deps, actor: User, appId: string, e
   deps.store.audit(deps.now().toISOString(), actor.id, 'service.restarted', service.name);
 }
 
-/** Borrar una app detiene sus servicios; los volúmenes de datos se quedan. */
+/** Deleting an app stops its services; data volumes stay. */
 export async function deleteApp(deps: Deps, actor: User, appId: string, confirm?: string) {
   const app = requireApp(deps, actor, appId, 'admin');
   const { store, docker, now } = deps;
@@ -397,7 +398,7 @@ export async function deleteApp(deps: Deps, actor: User, appId: string, confirm?
     const other = component && store.app(component.appId);
     return other ? [other.slug] : [];
   });
-  if (users.length) throw new DomainError('conflict', `Lo usan: ${[...new Set(users)].join(', ')}. Desconéctalos antes de borrarlo.`);
+  if (users.length) throw new DomainError('conflict', 'It is used by: {users}. Disconnect them before deleting it.', { users: [...new Set(users)].join(', ') });
   const deployed = store.environments().filter((e) => store.deployments(appId, e.slug, 1).length);
   for (const e of deployed.filter((d) => d.requiresConfirm)) confirmAction(deps, appId, e.slug, confirm);
   if (deployed.length) await docker.removeServices({ app: appId });

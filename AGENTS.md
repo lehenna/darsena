@@ -44,8 +44,9 @@ No abstraction without a current use.
 
 ### Language
 
-Identifiers and documentation are in English. Code comments are in Spanish and explain why, not what.
-**The panel and the installer speak Spanish**: that is what the people who operate it read.
+Everything is written in English: identifiers, comments, documentation, the installer, logs, errors and interface
+texts. Other languages exist only as i18n translations of the English text (Sillar's `translate` and `addMessages`),
+never written into the code or screens. Comments explain why, not what.
 
 ## Theme
 
@@ -57,7 +58,7 @@ Identifiers and documentation are in English. Code comments are in Spanish and e
 
 Follow the [Sillar UI rules](https://github.com/lehenna/sillarui/blob/main/docs/ui-rules.md), and:
 
-- Harbor names (Puerto, Muelles, Flota...) live in `glossary.ts` and `docs/glossary.md`, and always appear with the usual
+- Harbor names (Port, Docks, Fleet...) live in `glossary.ts` and `docs/glossary.md`, and always appear with the usual
   technical term. Do not rename words Docker users already know, such as app, volume, deploy or logs.
 - Simple first. Advanced options go behind a collapsible, a tab or a dialog.
 - Help for beginners next to the thing it explains, with a link to official documentation.

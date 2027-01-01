@@ -1,11 +1,11 @@
 import type { ComponentDetail, ComponentInput } from '@deploy/contracts';
-import { Button, CheckField, More, SelectField, TextArea, TextField } from '@deploy/ui';
+import { Button, CheckField, More, msg, SelectField, t, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 
 const SOURCES = [
-  { value: 'release', label: 'Imagen publicada en cada release' },
-  { value: 'build', label: 'La construye este panel desde el repositorio' },
-  { value: 'fixed', label: 'Imagen fija (bases de datos, caché…)' },
+  { value: 'release', label: msg('Image published on each release') },
+  { value: 'build', label: msg('Built by this panel from the repository') },
+  { value: 'fixed', label: msg('Fixed image (databases, cache…)') },
 ];
 
 export function ComponentFields({ value, fixedName, port, image }: { value?: ComponentDetail; fixedName?: boolean; port?: number; image?: string }) {
@@ -14,43 +14,43 @@ export function ComponentFields({ value, fixedName, port, image }: { value?: Com
   const health = value?.healthcheck;
   return (
     <>
-      {!fixedName && <TextField name="name" label="Nombre del componente" hint="p. ej. web, api, worker" defaultValue={port ? 'web' : undefined} required />}
-      <SelectField name="source" label="De dónde sale la imagen" options={SOURCES} defaultValue={value?.source ?? 'release'} onChange={setSource} />
-      <TextField name="image" label="Imagen (sin etiqueta)" defaultValue={value?.image ?? image}
-        hint={source === 'fixed' ? 'p. ej. postgres' : 'ghcr.io/organizacion/app'} required />
-      {source === 'fixed' && <TextField name="fixedTag" label="Etiqueta" hint="p. ej. 18-alpine" defaultValue={value?.fixedTag} required />}
-      <TextField name="internalPort" label="Puerto interno" hint="Vacío si no recibe tráfico web" defaultValue={(value?.internalPort ?? port)?.toString()} />
-      <More summary="Opciones avanzadas">
-        {source === 'release' && <TextField name="tagTemplate" label="Formato de etiqueta" hint="{tag} o sha-{commit}" defaultValue={value?.tagTemplate ?? '{tag}'} />}
+      {!fixedName && <TextField name="name" label={t('Component name')} hint={t('e.g. web, api, worker')} defaultValue={port ? 'web' : undefined} required />}
+      <SelectField name="source" label={t('Where the image comes from')} options={SOURCES.map((s) => ({ value: s.value, label: t(s.label) }))} defaultValue={value?.source ?? 'release'} onChange={setSource} />
+      <TextField name="image" label={t('Image (without tag)')} defaultValue={value?.image ?? image}
+        hint={source === 'fixed' ? t('e.g. postgres') : 'ghcr.io/organization/app'} required />
+      {source === 'fixed' && <TextField name="fixedTag" label={t('Tag')} hint={t('e.g. 18-alpine')} defaultValue={value?.fixedTag} required />}
+      <TextField name="internalPort" label={t('Internal port')} hint={t('Empty if it receives no web traffic')} defaultValue={(value?.internalPort ?? port)?.toString()} />
+      <More summary={t('Advanced options')}>
+        {source === 'release' && <TextField name="tagTemplate" label={t('Tag format')} hint={t('{tag} or sha-{commit}')} defaultValue={value?.tagTemplate ?? '{tag}'} />}
         {source === 'build' && <TextField name="dockerfile" label="Dockerfile" defaultValue={value?.dockerfile ?? 'Dockerfile'} />}
-        {source === 'build' && <TextField name="context" label="Carpeta de contexto" defaultValue={value?.context ?? '.'} />}
-        <TextField name="volumePath" label="Carpeta con datos persistentes" defaultValue={value?.volumePath}
-          hint="p. ej. /var/lib/postgresql. El panel nunca borra esos datos." />
-        <SelectField name="updateOrder" label="Al actualizar" defaultValue={value?.updateOrder ?? 'start-first'}
-          options={[{ value: 'start-first', label: 'Arrancar la nueva antes de parar la anterior' }, { value: 'stop-first', label: 'Parar antes de arrancar' }]} />
-        <TextField name="stopGraceSeconds" label="Segundos para apagarse" defaultValue={value?.stopGraceSeconds?.toString()} />
+        {source === 'build' && <TextField name="context" label={t('Context folder')} defaultValue={value?.context ?? '.'} />}
+        <TextField name="volumePath" label={t('Folder with persistent data')} defaultValue={value?.volumePath}
+          hint={t('e.g. /var/lib/postgresql. The panel never deletes that data.')} />
+        <SelectField name="updateOrder" label={t('When updating')} defaultValue={value?.updateOrder ?? 'start-first'}
+          options={[{ value: 'start-first', label: t('Start the new one before stopping the old one') }, { value: 'stop-first', label: t('Stop before starting') }]} />
+        <TextField name="stopGraceSeconds" label={t('Seconds to shut down')} defaultValue={value?.stopGraceSeconds?.toString()} />
       </More>
-      <More summary="Arranque y salud">
-        <TextField name="command" label="Comando" defaultValue={value?.command} hint="Vacío: el de la imagen. p. ej. bun run dist/main.js" />
-        <TextField name="healthCommand" label="Comprobación de salud" defaultValue={health?.command} hint="Comando que termina bien si el servicio responde" />
-        <TextField name="healthInterval" label="Cada cuántos segundos" defaultValue={String(health?.intervalSeconds ?? 10)} />
-        <TextField name="healthStart" label="Margen de arranque (segundos)" defaultValue={String(health?.startSeconds ?? 20)} />
-        <CheckField name="sharedNetwork" label="Necesita hablar con Blobgate u otros servicios compartidos" defaultChecked={value?.sharedNetwork} />
+      <More summary={t('Startup and health')}>
+        <TextField name="command" label={t('Command')} defaultValue={value?.command} hint={t("Empty: the image's own. e.g. bun run dist/main.js")} />
+        <TextField name="healthCommand" label={t('Health check')} defaultValue={health?.command} hint={t('Command that succeeds if the service responds')} />
+        <TextField name="healthInterval" label={t('Every how many seconds')} defaultValue={String(health?.intervalSeconds ?? 10)} />
+        <TextField name="healthStart" label={t('Startup grace (seconds)')} defaultValue={String(health?.startSeconds ?? 20)} />
+        <CheckField name="sharedNetwork" label={t('Needs to talk to Blobgate or other shared services')} defaultChecked={value?.sharedNetwork} />
       </More>
-      <More summary="Archivos de configuración">
+      <More summary={t('Configuration files')}>
         {Array.from({ length: files }, (_, i) => (
           <div key={i}>
-            <TextField name={`filePath${i}`} label="Ruta en el contenedor" hint="Deja la ruta vacía para quitarlo" defaultValue={value?.files?.[i]?.path} />
-            <TextArea name={`fileContent${i}`} label="Contenido (no pongas secretos)" defaultValue={value?.files?.[i]?.content} />
+            <TextField name={`filePath${i}`} label={t('Path in the container')} hint={t('Leave the path empty to remove it')} defaultValue={value?.files?.[i]?.path} />
+            <TextArea name={`fileContent${i}`} label={t('Content (do not put secrets)')} defaultValue={value?.files?.[i]?.content} />
           </div>
         ))}
-        {files < 5 && <div><Button onClick={() => setFiles(files + 1)}>Añadir archivo</Button></div>}
+        {files < 5 && <div><Button onClick={() => setFiles(files + 1)}>{t('Add file')}</Button></div>}
       </More>
     </>
   );
 }
 
-/** Los campos vacíos se omiten para que el servidor ponga el valor por defecto. */
+/** Empty fields are omitted so the server applies its default. */
 export const componentFrom = (values: Record<string, string>, name = values.name) => {
   const { image, internalPort, source, tagTemplate, fixedTag, dockerfile, context, updateOrder, volumePath } = values;
   const { command, stopGraceSeconds, healthCommand, healthInterval, healthStart } = values;

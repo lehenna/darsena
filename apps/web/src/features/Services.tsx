@@ -1,5 +1,5 @@
 import type { ClusterNode, EnvironmentDef } from '@deploy/contracts';
-import { Button, Form, Loading, Modal, More, Notice, SelectField, TextField } from '@deploy/ui';
+import { Button, Form, Loading, Modal, More, Notice, SelectField, t, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { useLoad } from './useLoad.ts';
@@ -16,7 +16,7 @@ export function NewService({ projectId, onClose, onCreated }: { projectId: strin
   const blobgate = kind === 'blobgate';
 
   return (
-    <Modal title="Nueva base de datos o servicio" description="Se crea ya configurado. Después lo despliegas como cualquier app." onClose={onClose}>
+    <Modal title={t('New database or service')} description={t('It is created ready configured. Then you deploy it like any app.')} onClose={onClose}>
       {failure && <Notice tone="danger">{failure}</Notice>}
       {!entry || !environments.data || !nodes.data ? <Loading /> : (
         <Form key={kind} onSubmit={async (values) => {
@@ -31,26 +31,26 @@ export function NewService({ projectId, onClose, onCreated }: { projectId: strin
             setFailure((e as Error).message);
           }
         }}>
-          <SelectField name="kind" label="Tipo" defaultValue={kind} onChange={setKind}
+          <SelectField name="kind" label={t('Type')} defaultValue={kind} onChange={setKind}
             options={catalog.data!.map((e) => ({ value: e.kind, label: e.label }))} />
-          <TextField name="slug" label="Nombre" hint="Minúsculas y guiones" defaultValue={blobgate ? 'blobgate' : `${kind}`} required />
-          <SelectField name="environment" label="Entorno" defaultValue={environments.data[0]!.slug}
+          <TextField name="slug" label={t('Name')} hint={t('Lowercase and hyphens')} defaultValue={blobgate ? 'blobgate' : `${kind}`} required />
+          <SelectField name="environment" label={t('Environment')} defaultValue={environments.data[0]!.slug}
             options={environments.data.map((e) => ({ value: e.slug, label: e.name }))} />
           {nodes.data.length > 1 && (
-            <SelectField name="node" label="Servidor" defaultValue={nodes.data[0]!.hostname}
+            <SelectField name="node" label={t('Server')} defaultValue={nodes.data[0]!.hostname}
               options={nodes.data.map((n) => ({ value: n.hostname, label: n.hostname }))} />
           )}
-          {blobgate && <TextField name="masterKey" label="Clave maestra" hint="32 caracteres o más. Guárdala fuera: sin ella no se recuperan las credenciales de S3." required />}
-          {blobgate && <TextField name="password" label="Contraseña de admin" hint="12 caracteres o más" required />}
-          {blobgate && <TextField name="publicUrl" label="URL del panel" hint="Opcional, p. ej. https://blob.ejemplo.com" />}
-          <More summary="Opciones avanzadas">
-            <SelectField name="version" label="Versión" defaultValue={entry.versions[0]!} options={entry.versions.map((v) => ({ value: v, label: v }))} />
-            {['postgres', 'mysql', 'mariadb', 'mongodb'].includes(kind) && <TextField name="user" label="Usuario" hint="Vacío: se elige uno" />}
-            {['postgres', 'mysql', 'mariadb'].includes(kind) && <TextField name="database" label="Base de datos" hint="Vacío: el nombre del servicio" />}
-            {!blobgate && <TextField name="password" label="Contraseña" hint="Vacío: se genera una y queda guardada como secreta" />}
-            <TextField name="volumeName" label="Volumen existente" hint="Para reutilizar datos. Escribe también sus credenciales y su versión." />
+          {blobgate && <TextField name="masterKey" label={t('Master key')} hint={t('32 characters or more. Keep it elsewhere: without it the S3 credentials cannot be recovered.')} required />}
+          {blobgate && <TextField name="password" label={t('Admin password')} hint={t('12 characters or more')} required />}
+          {blobgate && <TextField name="publicUrl" label={t('Panel URL')} hint={t('Optional, e.g. https://blob.example.com')} />}
+          <More summary={t('Advanced options')}>
+            <SelectField name="version" label={t('Version')} defaultValue={entry.versions[0]!} options={entry.versions.map((v) => ({ value: v, label: v }))} />
+            {['postgres', 'mysql', 'mariadb', 'mongodb'].includes(kind) && <TextField name="user" label={t('User')} hint={t('Empty: one is chosen')} />}
+            {['postgres', 'mysql', 'mariadb'].includes(kind) && <TextField name="database" label={t('Database')} hint={t('Empty: the service name')} />}
+            {!blobgate && <TextField name="password" label={t('Password')} hint={t('Empty: one is generated and saved as secret')} />}
+            <TextField name="volumeName" label={t('Existing volume')} hint={t('To reuse data. Also enter its credentials and its version.')} />
           </More>
-          <div><Button intent="primary" submit>Crear</Button></div>
+          <div><Button intent="primary" submit>{t('Create')}</Button></div>
         </Form>
       )}
     </Modal>

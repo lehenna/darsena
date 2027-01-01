@@ -10,9 +10,9 @@ export interface SecretBox {
   open(sealed: Uint8Array, context: string): string;
 }
 
-/** AES-256-GCM. Formato: versión(1) | iv(12) | tag(16) | cifrado. El contexto va como AAD. */
+/** AES-256-GCM. Format: version(1) | iv(12) | tag(16) | ciphertext. The context goes as AAD. */
 export function secretBox(key: Buffer): SecretBox {
-  if (key.length !== 32) throw new Error('La clave maestra debe tener exactamente 32 bytes.');
+  if (key.length !== 32) throw new Error('The master key must be exactly 32 bytes long.');
   return {
     seal(plain, context) {
       const iv = randomBytes(12);
@@ -23,7 +23,7 @@ export function secretBox(key: Buffer): SecretBox {
     },
     open(sealed, context) {
       const buffer = Buffer.from(sealed);
-      if (buffer[0] !== VERSION) throw new Error('Versión de cifrado desconocida.');
+      if (buffer[0] !== VERSION) throw new Error('Unknown encryption version.');
       const decipher = createDecipheriv('aes-256-gcm', key, buffer.subarray(1, 13), { authTagLength: 16 });
       decipher.setAAD(Buffer.from(context));
       decipher.setAuthTag(buffer.subarray(13, 29));
@@ -43,7 +43,7 @@ export const tokens: Tokens = {
   },
 };
 
-/** Lee un certificado PEM (con su cadena) y comprueba que la clave sea la suya. */
+/** Reads a PEM certificate (with its chain) and checks that the key is its own. */
 export function inspectCertificate(certificate: string, privateKey: string, now: Date) {
   let cert;
   let key;
@@ -51,11 +51,11 @@ export function inspectCertificate(certificate: string, privateKey: string, now:
     cert = new X509Certificate(certificate);
     key = createPrivateKey(privateKey);
   } catch {
-    throw new DomainError('invalid_config', 'El certificado o la clave no son PEM válidos (la clave no puede llevar contraseña).');
+    throw new DomainError('invalid_config', 'The certificate or the key is not valid PEM (the key cannot have a passphrase).');
   }
-  if (!cert.checkPrivateKey(key)) throw new DomainError('invalid_config', 'La clave no corresponde a ese certificado.');
+  if (!cert.checkPrivateKey(key)) throw new DomainError('invalid_config', 'The key does not match that certificate.');
   const expiresAt = new Date(cert.validTo);
-  if (expiresAt <= now) throw new DomainError('invalid_config', 'El certificado está caducado.');
+  if (expiresAt <= now) throw new DomainError('invalid_config', 'The certificate has expired.');
   const names = [...(cert.subjectAltName ?? '').matchAll(/DNS:([^,\s]+)/g)].map((m) => m[1]!.toLowerCase());
   return { names, expiresAt: expiresAt.toISOString() };
 }

@@ -1,7 +1,7 @@
 import type { LocalImage } from './domain.ts';
 import type { Deps } from './ports.ts';
 
-/** "used" son los ids y referencias que usa algún servicio o contenedor. */
+/** "used" holds the ids and references used by some service or container. */
 export const isImageUsed = (image: LocalImage, used: string[]) => used.includes(image.id) || image.refs.some((ref) => used.some((u) => (ref.includes('@')
   ? u.endsWith(ref.slice(ref.indexOf('@')))
   : u === ref || u.startsWith(`${ref}@`))));
@@ -9,9 +9,9 @@ export const isImageUsed = (image: LocalImage, used: string[]) => used.includes(
 export const RETENTION_MS = 60 * 60_000;
 
 /**
- * Borra las imágenes de los componentes que llevan más de una hora sin uso.
- * Nunca toca imágenes ajenas al panel ni las que usa un servicio o contenedor.
- * `unusedSince` lo conserva quien llama; al reiniciar, el plazo empieza de nuevo.
+ * Deletes component images that have gone unused for more than an hour.
+ * It never touches images foreign to the panel or those a service or container uses.
+ * The caller keeps `unusedSince`; after a restart the clock starts again.
  */
 export async function collectImages(deps: Deps, unusedSince: Map<string, number>, retention = RETENTION_MS): Promise<string[]> {
   const { store, docker, now } = deps;

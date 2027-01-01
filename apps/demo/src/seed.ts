@@ -1,4 +1,4 @@
-// Datos de ejemplo, creados por la misma API que usa el panel.
+// Sample data, created through the same API the panel uses.
 import { issueBootstrapToken, type Deps } from '@deploy/core';
 import { request, type Server } from './network.ts';
 
@@ -13,29 +13,29 @@ export async function seed(server: Server, deps: Deps, signIn: (claim: string) =
 
   const token = issueBootstrapToken(deps)!;
   await send('POST', '/setup', {
-    token, org: 'muelle', appId: 7, clientId: 'Iv1.demo', clientSecret: 'demo',
-    privateKey: 'clave de ejemplo', registryUser: 'muelle', registryToken: 'demo',
+    token, org: 'harbor', appId: 7, clientId: 'Iv1.demo', clientSecret: 'demo',
+    privateKey: 'sample key', registryUser: 'harbor', registryToken: 'demo',
   });
   session = signIn(token);
-  await send('POST', '/members', { login: 'grumete', role: 'viewer' });
+  await send('POST', '/members', { login: 'deckhand', role: 'viewer' });
 
-  const project = await send<{ id: string }>('POST', '/projects', { slug: 'comercio', name: 'Comercio' });
+  const project = await send<{ id: string }>('POST', '/projects', { slug: 'commerce', name: 'Commerce' });
   const environment = 'quality';
-  const service = (input: object) => send<{ id: string }>('POST', `/projects/${project.id}/services`, { environment, node: 'uno', ...input });
-  const database = await service({ kind: 'postgres', slug: 'datos', version: '17-alpine' });
+  const service = (input: object) => send<{ id: string }>('POST', `/projects/${project.id}/services`, { environment, node: 'one', ...input });
+  const database = await service({ kind: 'postgres', slug: 'data', version: '17-alpine' });
   const cache = await service({ kind: 'redis', slug: 'cache', version: '7-alpine' });
-  const files = await service({ kind: 'blobgate', slug: 'archivos', version: '0.3.0', masterKey: 'x'.repeat(32) });
+  const files = await service({ kind: 'blobgate', slug: 'files', version: '0.3.0', masterKey: 'x'.repeat(32) });
 
   const shop = await send<{ id: string }>('POST', `/projects/${project.id}/apps`, {
-    slug: 'tienda', repo: 'muelle/tienda', components: [{ name: 'web', image: 'ghcr.io/muelle/tienda', internalPort: 3000 }],
+    slug: 'shop', repo: 'harbor/shop', components: [{ name: 'web', image: 'ghcr.io/harbor/shop', internalPort: 3000 }],
   });
   const [component] = (await send<{ components: { id: string }[] }>('GET', `/apps/${shop.id}`)).components;
   await send('PATCH', `/components/${component!.id}/${environment}/env`, {
-    revision: 0, set: [{ key: 'LOG_LEVEL', value: 'info', secret: false }, { key: 'PAYMENTS_KEY', value: 'ejemplo', secret: true }],
+    revision: 0, set: [{ key: 'LOG_LEVEL', value: 'info', secret: false }, { key: 'PAYMENTS_KEY', value: 'sample', secret: true }],
   });
 
   const deploy = (appId: string, body: object = {}) => send<{ id: string }>('POST', `/apps/${appId}/${environment}/deployments`, body);
-  // El despliegue avanza en segundo plano: se consulta hasta que termina.
+  // The deployment moves on in the background: poll until it ends.
   async function settle(appId: string) {
     for (let attempt = 0; attempt < 40; attempt++) {
       const state = await send<{ deployments?: { status: string }[] }>('GET', `/apps/${appId}/${environment}/state`);
@@ -47,12 +47,12 @@ export async function seed(server: Server, deps: Deps, signIn: (claim: string) =
     await deploy(item.id);
     await settle(item.id);
   }
-  await send('PUT', `/apps/${files.id}/${environment}/blobgate`, { url: 'http://archivos.demo', token: `bga_${'demo'.repeat(8)}` });
+  await send('PUT', `/apps/${files.id}/${environment}/blobgate`, { url: 'http://files.demo', token: `bga_${'demo'.repeat(8)}` });
   for (const item of [database, cache, files]) await send('POST', '/connections', { componentId: component!.id, serviceAppId: item.id, environment });
   await deploy(shop.id, { releaseTag: 'v1.4.0' });
   await settle(shop.id);
 
   await send('POST', `/projects/${project.id}/apps`, {
-    slug: 'blog', repo: 'muelle/blog', components: [{ name: 'web', image: 'ghcr.io/muelle/blog', internalPort: 3000 }],
+    slug: 'blog', repo: 'harbor/blog', components: [{ name: 'web', image: 'ghcr.io/harbor/blog', internalPort: 3000 }],
   });
 }

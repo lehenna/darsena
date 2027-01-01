@@ -1,4 +1,4 @@
-/* Los textos de la página, aparte de cómo se ven. */
+/* The texts of the page, apart from how they look. */
 export const repo = 'https://github.com/lehenna/darsena';
 export const install = 'sh -c "$(curl -fsSL https://raw.githubusercontent.com/lehenna/darsena/main/install.sh)"';
 

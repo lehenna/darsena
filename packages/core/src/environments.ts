@@ -10,24 +10,24 @@ export function saveEnvironment(deps: Deps, actor: User, input: Omit<Environment
   return store.transaction(() => {
     const all = store.environments();
     const current = all.find((e) => e.id === id);
-    if (id && !current) throw new DomainError('not_found', 'El entorno no existe.');
-    // El identificador forma parte de los nombres en Docker: no cambia.
+    if (id && !current) throw new DomainError('not_found', 'The environment does not exist.');
+    // The identifier is part of the names in Docker: it does not change.
     const environment = { ...input, id: id ?? tokens.id(), slug: current?.slug ?? input.slug };
-    if (all.some((e) => e.slug === environment.slug && e.id !== environment.id)) throw new DomainError('conflict', 'Ya existe ese entorno.');
+    if (all.some((e) => e.slug === environment.slug && e.id !== environment.id)) throw new DomainError('conflict', 'That environment already exists.');
     store.saveEnvironment(environment);
     store.audit(now().toISOString(), actor.id, 'environment.saved', environment.slug);
     return environment;
   });
 }
 
-/** Detiene sus servicios y borra su configuración. Los volúmenes de datos se conservan. */
+/** Stops its services and deletes its configuration. Data volumes are kept. */
 export async function deleteEnvironment(deps: Deps, actor: User, id: string, confirm: string | undefined) {
   requireRole(actor, 'admin');
   const { store, docker, now } = deps;
   const environment = store.environments().find((e) => e.id === id);
-  if (!environment) throw new DomainError('not_found', 'El entorno no existe.');
-  if (confirm !== environment.slug) throw new DomainError('confirmation_required', `Escribe ${environment.slug} para confirmar.`);
-  if (store.environments().length === 1) throw new DomainError('conflict', 'Tiene que quedar al menos un entorno.');
+  if (!environment) throw new DomainError('not_found', 'The environment does not exist.');
+  if (confirm !== environment.slug) throw new DomainError('confirmation_required', 'Type {phrase} to confirm.', { phrase: environment.slug });
+  if (store.environments().length === 1) throw new DomainError('conflict', 'At least one environment must remain.');
   await docker.removeServices({ environment: environment.slug });
   store.transaction(() => {
     for (const domain of store.domains()) {

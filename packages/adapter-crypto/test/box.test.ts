@@ -3,14 +3,15 @@ import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { secretBox } from '../src/index.ts';
 
-test('cifra y solo descifra con la misma clave y contexto', () => {
+test('encrypts and only decrypts with the same key and context', () => {
   const key = randomBytes(32);
   const box = secretBox(key);
-  const sealed = box.seal('secreto ñ', 'tabla:columna:1');
-  assert.equal(box.open(sealed, 'tabla:columna:1'), 'secreto ñ');
-  assert.ok(!Buffer.from(sealed).includes('secreto'));
-  assert.notDeepEqual(box.seal('secreto ñ', 'tabla:columna:1'), sealed);
-  assert.throws(() => box.open(sealed, 'tabla:columna:2'));
-  assert.throws(() => secretBox(randomBytes(32)).open(sealed, 'tabla:columna:1'));
+  // A non-ASCII character checks that the encoding survives the round trip.
+  const sealed = box.seal('secret €', 'table:column:1');
+  assert.equal(box.open(sealed, 'table:column:1'), 'secret €');
+  assert.ok(!Buffer.from(sealed).includes('secret'));
+  assert.notDeepEqual(box.seal('secret €', 'table:column:1'), sealed);
+  assert.throws(() => box.open(sealed, 'table:column:2'));
+  assert.throws(() => secretBox(randomBytes(32)).open(sealed, 'table:column:1'));
   assert.throws(() => secretBox(randomBytes(16)), /32 bytes/);
 });

@@ -1,6 +1,6 @@
 /*
- * Iconos y marca. Un icono que se entiende solo va sin texto, pero siempre con
- * nombre accesible y con la ayuda de Sillar al pasar o enfocar.
+ * Icons and brand. A self-explanatory icon goes without text, but always with an
+ * accessible name and Sillar's tooltip on hover or focus.
  */
 import {
   Activity, ArrowLeft, Boxes, BookOpen, Globe, HardDrive, Home, KeyRound, Layers, LayoutGrid, Plus, ScrollText,
@@ -28,8 +28,8 @@ export function IconButton({ icon, label, intent, onClick }: { icon: IconName; l
   );
 }
 
-/** Una dársena: el muelle que abraza el agua y los contenedores que guarda. */
+/** A dock basin: the quay that embraces the water and the containers it keeps. */
 export const Logo = () => <img className="ui-logo" src="logo.svg" alt="" width={28} height={28} />;
 
-/** Ilustración de la casa: un barco atracado. Solo decora los momentos sin contenido. El dibujo es el mismo que usa la web. */
+/** House illustration: a moored boat. It only decorates empty moments. The website uses the same drawing. */
 export const Harbor = () => <span dangerouslySetInnerHTML={{ __html: harbor }} />;

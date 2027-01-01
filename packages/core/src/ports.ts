@@ -1,3 +1,4 @@
+import type { Message } from './message.ts';
 import type {
   ApiToken, BlobgateAccess,
   App, Component, ComponentConfig, Deployment, Domain, Environment, EnvironmentDef, EnvVar, GitHubApp, GitHubIdentity, Job,
@@ -59,38 +60,38 @@ export interface CatalogStore {
   saveLink(link: Link): void;
   deleteLink(id: string): void;
 
-  /** Lo que quedó a medias si el panel se reinició. */
+  /** What was left half done if the panel restarted. */
   failInterrupted(at: string): void;
 }
 
 export interface Orchestrator {
   ensureNetwork(name: string): Promise<void>;
   apply(spec: ServiceSpec, auth?: RegistryAuth): Promise<void>;
-  /** Si el volumen existe y qué servicios con réplicas lo montan. */
+  /** Whether the volume exists and which services with replicas mount it. */
   volume(name: string, node?: string): Promise<{ exists: boolean; users: string[] }>;
   nodes(): Promise<ClusterNode[]>;
   setAvailability(id: string, availability: 'active' | 'drain'): Promise<void>;
   removeNode(id: string): Promise<void>;
   joinToken(): Promise<{ token: string; address: string }>;
-  /** Fija el servicio a ese servidor, o lo deja libre. No hace nada si ya está así. */
+  /** Pins the service to that server, or frees it. Does nothing if already so. */
   place(name: string, node?: string): Promise<void>;
-  /** Borra en los demás servidores las imágenes sin uso de esos repositorios. */
+  /** Deletes the unused images of those repositories on the other servers. */
   sweep(repositories: string[]): Promise<void>;
   status(name: string, deploymentId: string): Promise<ServiceStatus>;
   restart(name: string): Promise<void>;
-  /** Las últimas "lines" líneas, o las escritas desde "since" (ISO). */
+  /** The last "lines" lines, or those written since "since" (ISO). */
   logs(name: string, range: { lines?: number; since?: string }): Promise<string>;
-  /** Detiene los servicios que creó el panel con esa etiqueta. Los volúmenes se conservan. */
+  /** Stops the services the panel created with that label. Volumes are kept. */
   removeServices(label: { app: string } | { environment: string }): Promise<void>;
   images(): Promise<LocalImage[]>;
-  /** Referencias de imagen que usa cualquier servicio o contenedor en marcha. */
+  /** Image references used by any running service or container. */
   usedImages(): Promise<string[]>;
   removeImage(id: string): Promise<boolean>;
   pruneContainers(finishedBefore: Date): Promise<number>;
 }
 
 export interface Registry {
-  /** Digest de `imagen:etiqueta`, o undefined si no está publicada. */
+  /** Digest of `image:tag`, or undefined if it is not published. */
   digest(image: string, tag: string, auth?: RegistryAuth): Promise<string | undefined>;
 }
 
@@ -107,7 +108,7 @@ export interface BuildRequest {
   onLog: (text: string) => void;
 }
 export interface Builder {
-  /** Construye y publica sin dejar imagen ni caché en el servidor. */
+  /** Builds and publishes without leaving an image or cache on the server. */
   build(request: BuildRequest): Promise<void>;
 }
 
@@ -119,7 +120,7 @@ export interface TaskRequest {
   auth?: RegistryAuth;
 }
 export interface TaskResult { ok: boolean; log: string }
-/** Contenedores de un solo uso; no queda nada al terminar. */
+/** Single-use containers; nothing remains when they finish. */
 export interface Runner {
   command(request: TaskRequest): Promise<TaskResult>;
   backup(request: TaskRequest & { upload: { url: string; token: string } }): Promise<TaskResult & { bytes?: number }>;
@@ -130,7 +131,7 @@ export interface Runner {
 }
 
 export interface Store extends CatalogStore {
-  /** Todo lo que haga `work` se confirma junto o no se confirma. */
+  /** Everything `work` does is committed together or not at all. */
   transaction<T>(work: () => T): T;
   isInitialized(): boolean;
   saveInstallation(app: GitHubApp): void;
@@ -163,7 +164,7 @@ export interface Store extends CatalogStore {
   audit(at: string, userId: string | undefined, action: string, target: string): void;
   auditLog(limit: number): AuditEntry[];
 
-  /** Valores sueltos que se guardan cifrados; con undefined se borran. */
+  /** Loose values stored encrypted; undefined deletes them. */
   secretSetting(key: string): string | undefined;
   saveSecretSetting(key: string, value: string | undefined): void;
 
@@ -179,40 +180,40 @@ export interface Tokens {
 }
 
 export interface GitHubGateway {
-  /** Comprueba App ID y clave privada contra GitHub. */
+  /** Checks the App ID and private key against GitHub. */
   describeApp(appId: number, privateKey: string): Promise<{ owner: string; clientId: string }>;
   authorizeUrl(input: { clientId: string; redirectUri: string; state: string; challenge: string }): string;
   identify(input: { clientId: string; clientSecret: string; code: string; verifier: string; redirectUri: string }): Promise<GitHubIdentity>;
   userByLogin(login: string): Promise<GitHubIdentity | undefined>;
-  /** Repositorios de todas las cuentas donde está instalada la App. */
+  /** Repositories of every account where the App is installed. */
   repos(appId: number, privateKey: string): Promise<Repo[]>;
   releases(appId: number, privateKey: string, repo: string): Promise<Release[]>;
-  /** Texto de un archivo de la rama principal, o nada si no está. */
+  /** Text of a file on the main branch, or nothing if it is not there. */
   file(appId: number, privateKey: string, repo: string, path: string): Promise<string | undefined>;
   commitOf(appId: number, privateKey: string, repo: string, ref: string): Promise<string>;
-  /** Token temporal para leer el repositorio. */
+  /** Temporary token to read the repository. */
   cloneToken(appId: number, privateKey: string, repo: string): Promise<string>;
-  /** Estado de las comprobaciones (CI) de un commit. */
-  checks(appId: number, privateKey: string, repo: string, sha: string): Promise<{ ok: boolean; detail: string }>;
+  /** State of a commit's checks (CI). */
+  checks(appId: number, privateKey: string, repo: string, sha: string): Promise<{ ok: boolean; detail: Message }>;
 }
 
 export interface Certificates {
-  /** Lanza invalid_config si no son PEM válidos, no casan o el certificado caducó. */
+  /** Throws invalid_config if they are not valid PEM, do not match or the certificate expired. */
   inspect(certificate: string, privateKey: string, now: Date): CertificateInfo;
-  /** Deja en disco, para el proxy, exactamente estos certificados. */
+  /** Leaves on disk, for the proxy, exactly these certificates. */
   publish(certificates: { name: string; certificate: string; privateKey: string }[]): void;
 }
 
 export interface BlobgateGateway {
-  /** Lanza blobgate_error si no responde o rechaza la petición. "path" empieza tras /api. */
+  /** Throws blobgate_error if it does not answer or rejects the request. "path" starts after /api. */
   call<T = unknown>(access: BlobgateAccess, method: string, path: string, body?: object): Promise<T>;
 }
 
-/** Volúmenes y redes de Docker, con quién los usa. */
+/** Docker volumes and networks, with who uses them. */
 export interface Resources {
   volumes(): Promise<{ name: string; users: string[] }[]>;
   createVolume(name: string): Promise<void>;
-  /** false si Docker no lo permite porque está en uso. */
+  /** false if Docker does not allow it because it is in use. */
   removeVolume(name: string): Promise<boolean>;
   networks(): Promise<{ id: string; name: string; users: string[] }[]>;
   createNetwork(name: string): Promise<void>;
@@ -230,7 +231,7 @@ export interface Deps {
   docker: Orchestrator;
   builder: Builder;
   runner: Runner;
-  /** Base de datos y clave maestra, cifradas con la frase. */
+  /** Database and master key, encrypted with the passphrase. */
   panelSnapshot: (passphrase: string) => Uint8Array;
   now: () => Date;
 }

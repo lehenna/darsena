@@ -1,19 +1,71 @@
+import { msg, type Message } from '@deploy/core/message';
 import { z } from 'zod';
 
-// La CSP prohíbe eval; sin esto zod lo sondea y el navegador registra una infracción.
+export { msg, render, type Message, type Param } from '@deploy/core/message';
+
+// The CSP forbids eval; without this zod probes for it and the browser logs a violation.
 z.config({ jitless: true });
 
+/** Texts of our own validation rules; interfaces translate them by their English text. */
+export const ISSUES = {
+  required: 'Required',
+  appId: 'Invalid App ID',
+  login: 'Invalid GitHub user',
+  slug: 'Use lowercase letters, numbers and hyphens (max. 20)',
+  repoPath: 'Invalid relative path',
+  image: 'Image without a tag, e.g. ghcr.io/org/app',
+  tagTemplate: 'Must include {tag} or {commit}',
+  tag: 'Invalid tag',
+  absolutePath: 'Invalid absolute path',
+  repo: 'Use the organization/repository format',
+  domain: 'Invalid domain',
+  volumeName: 'Invalid volume name',
+  server: 'Invalid server',
+  environments: 'Choose at least one environment',
+  variable: 'Invalid variable name',
+  url: 'Invalid URL',
+  time: 'Time as HH:MM',
+  appName: 'Invalid app name',
+  folder: 'Invalid folder',
+  date: 'Invalid date',
+  passphrase: 'At least 12 characters',
+  user: 'User: lowercase letters, numbers and _',
+  database: 'Invalid database name',
+  blobgateUrl: 'Enter the address of the Blobgate panel, with http:// or https://',
+  blobgateToken: 'It is a management token: it starts with bga_',
+} as const;
+
+/** Why a value was rejected, as "field: reason" with the reason ready to translate. */
+export function describeIssue(issue: z.core.$ZodIssue): Message {
+  return msg('{field}: {reason}', { field: issue.path.join('.'), reason: reasonOf(issue) });
+}
+
+function reasonOf(issue: z.core.$ZodIssue): Message {
+  if ((Object.values(ISSUES) as string[]).includes(issue.message)) return msg(issue.message, {});
+  if (issue.code === 'too_small') {
+    const min = String(issue.minimum);
+    if (issue.origin === 'string') return msg('At least {min} characters', { min });
+    return issue.origin === 'array' ? msg('At least {min} items', { min }) : msg('The minimum is {min}', { min });
+  }
+  if (issue.code === 'too_big') {
+    const max = String(issue.maximum);
+    if (issue.origin === 'string') return msg('At most {max} characters', { max });
+    return issue.origin === 'array' ? msg('At most {max} items', { max }) : msg('The maximum is {max}', { max });
+  }
+  return msg('Invalid value', {});
+}
+
 export const roleSchema = z.enum(['viewer', 'deployer', 'admin', 'super_admin']);
-const text = z.string().trim().min(1, 'Obligatorio').max(200);
+const text = z.string().trim().min(1, ISSUES.required).max(200);
 const optionalText = z.string().trim().max(500).optional().transform((value) => value || undefined);
 
 export const setupSchema = z.object({
   token: text,
   org: text,
-  appId: z.coerce.number().int().positive('App ID no válido'),
+  appId: z.coerce.number().int().positive(ISSUES.appId),
   clientId: text,
   clientSecret: text,
-  privateKey: z.string().trim().min(1, 'Obligatorio').max(10_000),
+  privateKey: z.string().trim().min(1, ISSUES.required).max(10_000),
   webhookSecret: optionalText,
   registryUser: optionalText,
   registryToken: optionalText,
@@ -23,79 +75,79 @@ export const registrySchema = z.object({ user: text, token: text });
 export const claimSchema = z.object({ token: text });
 const appIds = z.array(z.string().max(64)).max(500);
 export const addMemberSchema = z.object({
-  login: z.string().trim().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, 'Usuario de GitHub no válido'),
+  login: z.string().trim().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, ISSUES.login),
   role: roleSchema,
   apps: appIds.default([]),
 });
 export const updateMemberSchema = z.object({ role: roleSchema.optional(), active: z.boolean().optional(), apps: appIds.optional() });
 
-const slug = z.string().trim().regex(/^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$/, 'Usa minúsculas, números y guiones (máx. 20)');
+const slug = z.string().trim().regex(/^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$/, ISSUES.slug);
 export const environmentSlugSchema = slug;
 export const environmentSchema = z.object({
   slug,
-  name: z.string().trim().min(1, 'Obligatorio').max(40),
+  name: z.string().trim().min(1, ISSUES.required).max(40),
   requiresConfirm: z.boolean(),
   deployRole: z.enum(['deployer', 'admin']),
   requireChecks: z.boolean().default(false),
 });
-export const projectSchema = z.object({ slug, name: z.string().trim().min(1, 'Obligatorio').max(60) });
+export const projectSchema = z.object({ slug, name: z.string().trim().min(1, ISSUES.required).max(60) });
 
-/** Rutas dentro del repositorio: relativas y sin salirse de él. */
-const repoPath = z.string().trim().max(200).regex(/^(?![-/])(?!.*\.\.)[\w./-]+$/, 'Ruta relativa no válida');
+/** Paths inside the repository: relative and never leaving it. */
+const repoPath = z.string().trim().max(200).regex(/^(?![-/])(?!.*\.\.)[\w./-]+$/, ISSUES.repoPath);
 export const componentSchema = z.object({
   name: slug,
-  image: z.string().trim().max(200).regex(/^[a-z0-9._-]+(?::\d+)?(?:\/[a-z0-9._-]+)*$/, 'Imagen sin etiqueta, p. ej. ghcr.io/org/app'),
+  image: z.string().trim().max(200).regex(/^[a-z0-9._-]+(?::\d+)?(?:\/[a-z0-9._-]+)*$/, ISSUES.image),
   internalPort: z.coerce.number().int().min(1).max(65535).optional(),
   source: z.enum(['release', 'build', 'fixed']).default('release'),
-  tagTemplate: z.string().trim().max(80).regex(/^[\w.-]*\{(?:tag|commit)\}[\w.-]*$/, 'Debe incluir {tag} o {commit}').default('{tag}'),
-  fixedTag: z.string().trim().max(128).regex(/^\w[\w.-]*$/, 'Etiqueta no válida').optional(),
+  tagTemplate: z.string().trim().max(80).regex(/^[\w.-]*\{(?:tag|commit)\}[\w.-]*$/, ISSUES.tagTemplate).default('{tag}'),
+  fixedTag: z.string().trim().max(128).regex(/^\w[\w.-]*$/, ISSUES.tag).optional(),
   dockerfile: repoPath.default('Dockerfile'),
   context: repoPath.default('.'),
   updateOrder: z.enum(['start-first', 'stop-first']).default('start-first'),
-  volumePath: z.string().trim().max(200).regex(/^\/(?!.*\.\.)[\w./-]+$/, 'Ruta absoluta no válida').optional(),
+  volumePath: z.string().trim().max(200).regex(/^\/(?!.*\.\.)[\w./-]+$/, ISSUES.absolutePath).optional(),
   command: z.string().trim().max(1000).optional().transform((v) => v || undefined),
   healthcheck: z.object({
-    command: z.string().trim().min(1, 'Obligatorio').max(1000),
+    command: z.string().trim().min(1, ISSUES.required).max(1000),
     intervalSeconds: z.coerce.number().int().min(1).max(3600).default(10),
     startSeconds: z.coerce.number().int().min(0).max(3600).default(20),
   }).optional(),
   stopGraceSeconds: z.coerce.number().int().min(0).max(900).optional(),
   sharedNetwork: z.boolean().default(false),
   files: z.array(z.object({
-    path: z.string().trim().max(200).regex(/^\/(?!.*\.\.)[\w./-]+$/, 'Ruta absoluta no válida'),
-    content: z.string().min(1, 'Obligatorio').max(32_768),
+    path: z.string().trim().max(200).regex(/^\/(?!.*\.\.)[\w./-]+$/, ISSUES.absolutePath),
+    content: z.string().min(1, ISSUES.required).max(32_768),
   })).max(5).default([]),
 });
 export const appSchema = z.object({
   slug,
-  repo: z.string().trim().max(140).regex(/^[\w.-]+\/[\w.-]+$/, 'Formato organización/repositorio'),
+  repo: z.string().trim().max(140).regex(/^[\w.-]+\/[\w.-]+$/, ISSUES.repo),
   components: z.array(componentSchema).min(1).max(20),
 });
-const hostname = z.string().trim().toLowerCase().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, 'Dominio no válido');
+const hostname = z.string().trim().toLowerCase().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, ISSUES.domain);
 export const configSchema = z.object({
   domain: hostname.optional(),
   aliases: z.array(hostname).max(10).default([]),
-  volumeName: z.string().trim().max(120).regex(/^[A-Za-z0-9][\w.-]*$/, 'Nombre de volumen no válido').optional(),
+  volumeName: z.string().trim().max(120).regex(/^[A-Za-z0-9][\w.-]*$/, ISSUES.volumeName).optional(),
   replicas: z.coerce.number().int().min(0).max(20),
   tailnetOnly: z.boolean().default(false),
-  node: z.string().trim().max(253).regex(/^[A-Za-z0-9][\w.-]*$/, 'Servidor no válido').optional(),
+  node: z.string().trim().max(253).regex(/^[A-Za-z0-9][\w.-]*$/, ISSUES.server).optional(),
   failover: z.boolean().default(true),
 });
 export const availabilitySchema = z.object({ availability: z.enum(['active', 'drain']) });
 export const domainSchema = z.object({
   name: hostname,
-  environments: z.array(slug).min(1, 'Elige al menos un entorno').transform((list) => [...new Set(list)]),
+  environments: z.array(slug).min(1, ISSUES.environments).transform((list) => [...new Set(list)]),
   tls: z.enum(['http', 'custom']),
   certificate: z.string().trim().max(20_000).optional(),
   privateKey: z.string().trim().max(10_000).optional(),
 });
 export const deploySchema = z.object({
-  releaseTag: z.string().trim().max(128).regex(/^\w[\w./+-]*$/, 'Etiqueta no válida').optional(),
+  releaseTag: z.string().trim().max(128).regex(/^\w[\w./+-]*$/, ISSUES.tag).optional(),
   confirm: z.string().max(100).optional(),
 });
 export const confirmSchema = z.object({ confirm: z.string().max(100).optional() });
 export const restartSchema = confirmSchema.extend({ componentId: z.string().min(1).max(64) });
-const envKey = z.string().trim().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'Nombre de variable no válido');
+const envKey = z.string().trim().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/, ISSUES.variable);
 export const envPatchSchema = z.object({
   revision: z.number().int().min(0),
   set: z.array(z.object({ key: envKey, value: z.string().max(32_768).optional(), secret: z.boolean(), build: z.boolean().default(false) })).max(300).default([]),
@@ -103,14 +155,14 @@ export const envPatchSchema = z.object({
 });
 
 const duration = { amount: z.coerce.number().int().min(1).max(100_000), unit: z.enum(['minutes', 'hours', 'days']) };
-const command = z.string().trim().min(1, 'Obligatorio').max(2000);
-const webUrl = z.string().trim().max(500).regex(/^https?:\/\/[^\s]+$/, 'URL no válida');
+const command = z.string().trim().min(1, ISSUES.required).max(2000);
+const webUrl = z.string().trim().max(500).regex(/^https?:\/\/[^\s]+$/, ISSUES.url);
 export const jobSchema = z.object({
-  name: z.string().trim().min(1, 'Obligatorio').max(60),
+  name: z.string().trim().min(1, ISSUES.required).max(60),
   enabled: z.boolean().default(true),
   schedule: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('every'), ...duration }),
-    z.object({ kind: z.literal('daily'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora HH:MM') }),
+    z.object({ kind: z.literal('daily'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, ISSUES.time) }),
   ]),
   task: z.discriminatedUnion('type', [
     z.object({
@@ -120,14 +172,14 @@ export const jobSchema = z.object({
       restoreCommand: command.optional(),
       s3: z.object({
         url: webUrl,
-        app: z.string().trim().min(1, 'Obligatorio').max(100).regex(/^[\w.-]+$/, 'Nombre de app no válido'),
+        app: z.string().trim().min(1, ISSUES.required).max(100).regex(/^[\w.-]+$/, ISSUES.appName),
         token: z.string().trim().max(500).optional(),
-        prefix: z.string().trim().max(200).regex(/^(?!.*\.\.)[\w./-]*$/, 'Carpeta no válida').default(''),
+        prefix: z.string().trim().max(200).regex(/^(?!.*\.\.)[\w./-]*$/, ISSUES.folder).default(''),
       }),
       retention: z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('forever') }),
         z.object({ kind: z.literal('for'), ...duration }),
-        z.object({ kind: z.literal('until'), date: z.iso.date('Fecha no válida') }),
+        z.object({ kind: z.literal('until'), date: z.iso.date(ISSUES.date) }),
       ]),
     }),
     z.object({ type: z.literal('command'), command }),
@@ -137,11 +189,11 @@ export const jobSchema = z.object({
 
 export const panelBackupSchema = z.object({
   url: webUrl,
-  app: z.string().trim().min(1, 'Obligatorio').max(100).regex(/^[\w.-]+$/, 'Nombre de app no válido'),
-  prefix: z.string().trim().max(200).regex(/^(?!.*\.\.)[\w./-]*$/, 'Carpeta no válida').default(''),
+  app: z.string().trim().min(1, ISSUES.required).max(100).regex(/^[\w.-]+$/, ISSUES.appName),
+  prefix: z.string().trim().max(200).regex(/^(?!.*\.\.)[\w./-]*$/, ISSUES.folder).default(''),
   token: z.string().trim().max(500).optional(),
-  passphrase: z.string().min(12, 'Al menos 12 caracteres').max(200).optional(),
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora HH:MM'),
+  passphrase: z.string().min(12, ISSUES.passphrase).max(200).optional(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, ISSUES.time),
 });
 
 export type Role = z.infer<typeof roleSchema>;
@@ -152,7 +204,7 @@ export interface PanelBackupView {
   last?: { at: string; ok: boolean; log: string };
 }
 export const apiTokenSchema = z.object({
-  name: z.string().trim().min(1, 'Obligatorio').max(100),
+  name: z.string().trim().min(1, ISSUES.required).max(100),
   scope: z.enum(['read', 'deploy', 'full']),
   days: z.coerce.number().int().min(0).max(3650),
 });
@@ -181,7 +233,7 @@ export interface Repo { fullName: string; private: boolean }
 export interface Release { tag: string; name: string; publishedAt: string; prerelease: boolean }
 export type DeploymentStatus = 'building' | 'running' | 'succeeded' | 'failed' | 'rolled_back';
 export interface DeploymentSummary {
-  id: string; releaseTag: string; status: DeploymentStatus; message?: string; rollbackOf?: string;
+  id: string; releaseTag: string; status: DeploymentStatus; message?: Message; rollbackOf?: string;
   createdBy: string; createdAt: string; finishedAt?: string; images: string[];
 }
 export interface EnvironmentState {
@@ -201,8 +253,8 @@ export interface Job { id: string; name: string; enabled: boolean; nextRunAt: st
 
 export interface Member { id: string; login: string; name?: string; avatarUrl?: string; role: Role; active: boolean; createdAt: string; apps?: string[] }
 export interface RegistrySettings { user?: string; hasToken: boolean }
-export interface SetupStatus { initialized: boolean; hasOwner: boolean; callbackUrl: string }
-export interface ApiError { error: { code: string; message: string } }
+export interface SetupStatus { initialized: boolean; hasOwner: boolean; callbackUrl: string; denied?: Message }
+export interface ApiError { error: { code: string; message: string; detail?: Message } }
 export interface ClusterNode {
   id: string; hostname: string; address: string; manager: boolean; ready: boolean;
   availability: 'active' | 'pause' | 'drain'; cpus: number; memoryBytes: number; local: boolean;
@@ -214,9 +266,9 @@ export const serviceSchema = z.object({
   version: z.string().max(40),
   environment: slug,
   node: optionalField(253),
-  volumeName: z.string().trim().max(120).regex(/^[A-Za-z0-9][\w.-]*$/, 'Nombre de volumen no válido').optional(),
-  user: z.string().trim().max(32).regex(/^[a-z_][a-z0-9_]*$/, 'Usuario: minúsculas, números y _').optional(),
-  database: z.string().trim().max(63).regex(/^[A-Za-z_]\w*$/, 'Nombre de base no válido').optional(),
+  volumeName: z.string().trim().max(120).regex(/^[A-Za-z0-9][\w.-]*$/, ISSUES.volumeName).optional(),
+  user: z.string().trim().max(32).regex(/^[a-z_][a-z0-9_]*$/, ISSUES.user).optional(),
+  database: z.string().trim().max(63).regex(/^[A-Za-z_]\w*$/, ISSUES.database).optional(),
   password: optionalField(200),
   masterKey: optionalField(200),
   publicUrl: optionalField(200),
@@ -226,17 +278,17 @@ export const connectSchema = z.object({
   serviceAppId: z.string().max(64),
   account: z.enum(['own', 'admin']).default('own'),
   environment: slug,
-  variable: z.string().trim().max(64).regex(/^[A-Z_][A-Z0-9_]*$/, 'Nombre de variable no válido').optional(),
+  variable: z.string().trim().max(64).regex(/^[A-Z_][A-Z0-9_]*$/, ISSUES.variable).optional(),
   bucketId: z.coerce.number().int().positive().optional(),
 });
 export const resourceKindSchema = z.enum(['volumes', 'networks', 'images']);
 export type ResourceKind = z.infer<typeof resourceKindSchema>;
-export const resourceNameSchema = z.object({ name: z.string().trim().min(1, 'Obligatorio').max(63) });
-export interface Resource { id: string; name: string; users: string[]; keptBy?: string }
+export const resourceNameSchema = z.object({ name: z.string().trim().min(1, ISSUES.required).max(63) });
+export interface Resource { id: string; name: string; users: string[]; inUse?: boolean; keptBy?: Message }
 export type Resources = Record<ResourceKind, Resource[]>;
 export const blobgateAccessSchema = z.object({
-  url: z.string().trim().max(300).regex(/^https?:\/\/[^\s?#]+$/, 'Escribe la dirección del panel de Blobgate, con http:// o https://'),
-  token: z.string().trim().regex(/^bga_[\w-]{20,200}$/, 'Es un token de gestión: empieza por bga_'),
+  url: z.string().trim().max(300).regex(/^https?:\/\/[^\s?#]+$/, ISSUES.blobgateUrl),
+  token: z.string().trim().regex(/^bga_[\w-]{20,200}$/, ISSUES.blobgateToken),
 });
 export interface BlobgateSummary {
   configured: boolean; url?: string;

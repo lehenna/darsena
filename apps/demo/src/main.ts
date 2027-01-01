@@ -1,6 +1,7 @@
-/* Arranca el panel de siempre sobre una Dársena completa que vive en esta página. */
+/* Starts the usual panel on top of a complete Dársena that lives in this page. */
 import { sqliteStore } from '@deploy/adapter-db';
 import { signIn } from '@deploy/core';
+import { t } from '@deploy/ui';
 import initSqlJs from 'sql.js';
 import wasm from 'sql.js/dist/sql-wasm.wasm?url';
 import { createApp } from '../../server/src/app.ts';
@@ -19,4 +20,4 @@ let session = '';
 await seed(server, deps, (claim) => (session = signIn(deps, OWNER, claim).session));
 installNetwork(server, session);
 await import('../../web/src/main.tsx');
-notice('Demo: todo es simulado y se reinicia al recargar.');
+notice(t('Demo: everything is simulated and resets when you reload.'));

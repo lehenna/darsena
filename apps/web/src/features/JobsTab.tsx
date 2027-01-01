@@ -1,34 +1,35 @@
 import type { ComponentDetail, EnvironmentDef, Job, JobRun } from '@deploy/contracts';
-import { Badge, Button, DataTable, Empty, Loading, Log, Modal, More, Muted, Notice, Panel, Row } from '@deploy/ui';
+import { Badge, Button, DataTable, Empty, formatDateTime, Loading, Log, Modal, More, msg, Muted, Notice, Panel, Row, t } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction, type PendingAction } from './ConfirmAction.tsx';
 import { JobForm } from './JobForm.tsx';
 import { useLoad } from './useLoad.ts';
 
-const UNIT = { minutes: 'min', hours: 'h', days: 'días' };
-const STATE = { running: ['En curso', 'warning'], succeeded: ['Correcta', 'success'], failed: ['Falló', 'danger'] } as const;
-const when = (date: string) => new Date(date).toLocaleString();
+const UNIT = { minutes: 'min', hours: 'h', days: msg('days') };
+const STATE = { running: [msg('In progress'), 'warning'], succeeded: [msg('Successful'), 'success'], failed: [msg('Failed'), 'danger'] } as const;
 
 type Retention = Extract<Job['task'], { type: 'backup' }>['retention'];
 
 function keeps(retention: Retention) {
-  if (retention.kind === 'forever') return 'sin vencimiento';
-  if (retention.kind === 'for') return `se guarda ${retention.amount} ${UNIT[retention.unit]}`;
-  return `vence el ${retention.date}`;
+  if (retention.kind === 'forever') return t('no expiry');
+  if (retention.kind === 'for') return t('kept for {amount} {unit}', { amount: retention.amount, unit: t(UNIT[retention.unit]) });
+  return t('expires on {date}', { date: retention.date });
 }
 
 function describe({ schedule, task }: Job) {
-  const often = schedule.kind === 'every' ? `cada ${schedule.amount} ${UNIT[schedule.unit]}` : `a diario a las ${schedule.time} UTC`;
+  const often = schedule.kind === 'every'
+    ? t('every {amount} {unit}', { amount: schedule.amount, unit: t(UNIT[schedule.unit]) })
+    : t('daily at {time} UTC', { time: schedule.time });
   if (task.type === 'http') return `${task.method} ${task.url} · ${often}`;
-  if (task.type === 'command') return `Comando · ${often}`;
+  if (task.type === 'command') return `${t('Command')} · ${often}`;
   return `Backup ${task.preset} · ${often} · ${keeps(task.retention)}`;
 }
 
 function artifact(run: JobRun) {
   if (!run.objectPath) return '—';
-  if (run.deletedAt) return 'Vencida y borrada';
-  return <>{run.objectPath}{run.expiresAt && <Muted>vence {when(run.expiresAt)}</Muted>}</>;
+  if (run.deletedAt) return t('Expired and deleted');
+  return <>{run.objectPath}{run.expiresAt && <Muted>{t('expires on {date}', { date: formatDateTime(run.expiresAt) })}</Muted>}</>;
 }
 
 export function JobsTab({ component, environment, canEdit, canRun, phrase }: {
@@ -40,50 +41,50 @@ export function JobsTab({ component, environment, canEdit, canRun, phrase }: {
   const [pending, setPending] = useState<PendingAction>();
   const [log, setLog] = useState<string>();
   if (!data) return error ? <Notice tone="danger">{error}</Notice> : <Loading />;
-  const create = canEdit && <Button intent="primary" onClick={() => setEditing('new')}>Nueva tarea o backup</Button>;
+  const create = canEdit && <Button intent="primary" onClick={() => setEditing('new')}>{t('New job or backup')}</Button>;
 
   return (
     <>
       {error && !editing && <Notice tone="danger">{error}</Notice>}
-      {data.length === 0 ? <Empty title="Sin tareas ni backups">{create}</Empty> : <div>{create}</div>}
+      {data.length === 0 ? <Empty title={t('No jobs or backups')}>{create}</Empty> : <div>{create}</div>}
       {data.map((job) => (
         <Panel key={job.id}>
           <div className="ui-bar">
             <div>
               <strong>{job.name}</strong>
               <Muted>{describe(job)}</Muted>
-              <Muted>{job.enabled ? `Próxima: ${when(job.nextRunAt)}` : 'Desactivada'}</Muted>
+              <Muted>{job.enabled ? t('Next: {date}', { date: formatDateTime(job.nextRunAt) }) : t('Disabled')}</Muted>
             </div>
-            {job.runs[0] && <Badge tone={STATE[job.runs[0].status][1]}>{STATE[job.runs[0].status][0]}</Badge>}
+            {job.runs[0] && <Badge tone={STATE[job.runs[0].status][1]}>{t(STATE[job.runs[0].status][0])}</Badge>}
           </div>
           <Row>
             {canRun && (
-              <Button onClick={() => setPending({ title: `Ejecutar ${job.name} ahora`, label: 'Ejecutar', phrase: environment.requiresConfirm ? phrase : undefined,
-                run: (confirm) => void act(() => api('POST', `/jobs/${job.id}/run`, { confirm })) })}>Ejecutar ahora</Button>
+              <Button onClick={() => setPending({ title: t('Run {name} now', { name: job.name }), label: t('Run'), phrase: environment.requiresConfirm ? phrase : undefined,
+                run: (confirm) => void act(() => api('POST', `/jobs/${job.id}/run`, { confirm })) })}>{t('Run now')}</Button>
             )}
-            {canEdit && <Button onClick={() => setEditing(job)}>Editar</Button>}
+            {canEdit && <Button onClick={() => setEditing(job)}>{t('Edit')}</Button>}
             {canEdit && (
-              <Button intent="danger" onClick={() => setPending({ title: `¿Borrar ${job.name}?`, label: 'Borrar', description: 'Las copias ya subidas se quedan en el almacenamiento.',
-                run: () => void act(() => api('DELETE', `/jobs/${job.id}`)) })}>Borrar</Button>
+              <Button intent="danger" onClick={() => setPending({ title: t('Delete {name}?', { name: job.name }), label: t('Delete'), description: t('Copies already uploaded stay in storage.'),
+                run: () => void act(() => api('DELETE', `/jobs/${job.id}`)) })}>{t('Delete')}</Button>
             )}
           </Row>
           {job.runs.length > 0 && (
-            <More summary="Ejecuciones">
-              <DataTable caption="Ejecuciones" columns={['Cuándo', 'Estado', 'Copia', '']}
+            <More summary={t('Runs')}>
+              <DataTable caption={t('Runs')} columns={[t('When'), t('Status'), t('Copy'), '']}
                 rows={job.runs.map((run) => ({
                   id: run.id,
                   cells: [
-                    when(run.startedAt),
-                    <Badge tone={STATE[run.status][1]}>{STATE[run.status][0]}</Badge>,
+                    formatDateTime(run.startedAt),
+                    <Badge tone={STATE[run.status][1]}>{t(STATE[run.status][0])}</Badge>,
                     artifact(run),
                     <Row>
-                      <Button onClick={() => setLog(run.log)}>Salida</Button>
+                      <Button onClick={() => setLog(run.log)}>{t('Output')}</Button>
                       {canEdit && job.task.type === 'backup' && job.task.preset !== 'redis' && run.objectPath && !run.deletedAt && (
                         <Button intent="danger" onClick={() => setPending({
-                          title: 'Restaurar esta copia', label: 'Restaurar', phrase,
-                          description: `Sustituye los datos actuales de ${component.name} en ${environment.name} por los de la copia.`,
+                          title: t('Restore this copy'), label: t('Restore'), phrase,
+                          description: t('It replaces the current data of {name} in {environment} with the data in the copy.', { name: component.name, environment: environment.name }),
                           run: (confirm) => void act(() => api('POST', `/jobs/${job.id}/runs/${run.id}/restore`, { confirm })),
-                        })}>Restaurar</Button>
+                        })}>{t('Restore')}</Button>
                       )}
                     </Row>,
                   ],
@@ -93,7 +94,7 @@ export function JobsTab({ component, environment, canEdit, canRun, phrase }: {
         </Panel>
       ))}
       {editing && (
-        <Modal title={editing === 'new' ? 'Nueva tarea o backup' : editing.name} onClose={() => setEditing(undefined)}>
+        <Modal title={editing === 'new' ? t('New job or backup') : editing.name} onClose={() => setEditing(undefined)}>
           {error && <Notice tone="danger">{error}</Notice>}
           <JobForm job={editing === 'new' ? undefined : editing} onSave={async (input) => {
             const ok = await act(() => (editing === 'new' ? api('POST', base, input) : api('PUT', `${base}/${editing.id}`, input)));
@@ -102,7 +103,7 @@ export function JobsTab({ component, environment, canEdit, canRun, phrase }: {
         </Modal>
       )}
       {pending && <ConfirmAction action={pending} onClose={() => setPending(undefined)} />}
-      {log !== undefined && <Modal title="Salida" onClose={() => setLog(undefined)}><Log text={log} /></Modal>}
+      {log !== undefined && <Modal title={t('Output')} onClose={() => setLog(undefined)}><Log text={log} /></Modal>}
     </>
   );
 }

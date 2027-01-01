@@ -1,11 +1,11 @@
 import type { ComponentDetail } from '@deploy/contracts';
-import { Chip, Empty, Loading, LogView, Row, SearchField, Toggle } from '@deploy/ui';
+import { Chip, Empty, Loading, LogView, msg, Row, SearchField, t, Toggle } from '@deploy/ui';
 import { useMemo, useState } from 'react';
 import { Topic } from './help.tsx';
 import { parseLog, type Level } from './logs.ts';
 import { useServiceLog } from './useServiceLog.ts';
 
-const LEVELS: [Level, string][] = [['error', 'Errores'], ['warn', 'Avisos'], ['info', 'Info'], ['debug', 'Depuración'], ['other', 'Otros']];
+const LEVELS: [Level, string][] = [['error', msg('Errors')], ['warn', msg('Warnings')], ['info', msg('Info')], ['debug', msg('Debug')], ['other', msg('Other')]];
 
 export function LogsTab({ appId, component, environment }: { appId: string; component: ComponentDetail; environment: string }) {
   const [live, setLive] = useState(true);
@@ -19,19 +19,21 @@ export function LogsTab({ appId, component, environment }: { appId: string; comp
   return (
     <>
       <Topic id="logs" />
-      <div><Chip tone={live ? 'ok' : 'off'}>{live ? 'En vivo' : 'En pausa'}</Chip></div>
+      <div><Chip tone={live ? 'ok' : 'off'}>{live ? t('Live') : t('Paused')}</Chip></div>
       <Row>
-        <Toggle pressed={!live} onClick={() => setLive(!live)}>Pausar</Toggle>
+        <Toggle pressed={!live} onClick={() => setLive(!live)}>{t('Pause')}</Toggle>
         {LEVELS.map(([level, label]) => (
           <Toggle key={level} pressed={!hidden.includes(level)}
             onClick={() => setHidden(hidden.includes(level) ? hidden.filter((h) => h !== level) : [...hidden, level])}>
-            {label} {lines.filter((l) => l.level === level).length}
+            {t(label)} {lines.filter((l) => l.level === level).length}
           </Toggle>
         ))}
-        <SearchField label="Buscar" value={search} onChange={setSearch} />
+        <SearchField label={t('Search')} value={search} onChange={setSearch} />
       </Row>
       <LogView lines={shown} onOlder={older} loadingOlder={loading} />
-      <p className="ui-note">{lines.length} líneas cargadas{older ? '. Sube para ver las anteriores.' : ': es todo lo que Docker conserva.'}</p>
+      <p className="ui-note">{older
+        ? t('{count} lines loaded. Scroll up to see older ones.', { count: lines.length })
+        : t('{count} lines loaded: that is all Docker keeps.', { count: lines.length })}</p>
     </>
   );
 }

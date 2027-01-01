@@ -4,10 +4,10 @@ import { defineConfig } from 'vite';
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-/** La demo es el panel y el servidor de verdad, juntos en el navegador. */
+/** The demo is the real panel and server, together in the browser. */
 export default defineConfig({
   plugins: [react()],
-  // Rutas relativas: funciona en cualquier carpeta del sitio.
+  // Relative paths: it works from any folder of the site.
   base: './',
   publicDir: local('../web/public'),
   resolve: { alias: { 'node:sqlite': local('./src/shims/sqlite.ts'), 'node:crypto': local('./src/shims/crypto.ts') } },

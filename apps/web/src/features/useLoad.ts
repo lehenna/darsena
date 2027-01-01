@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
 
-/** Carga una ruta y permite ejecutar acciones que la vuelven a cargar. */
+/** Loads a path and lets you run actions that load it again. */
 export function useLoad<T>(path: string, refreshMs?: number) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();

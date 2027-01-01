@@ -1,4 +1,4 @@
-// La demo en local: el mismo servidor de desarrollo de Vite, sobre apps/demo.
+// The demo locally: the same Vite development server, over apps/demo.
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../apps/demo/', import.meta.url));

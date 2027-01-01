@@ -10,7 +10,7 @@ export const auditLog = ({ store }: Deps, actor: User) => {
   return store.auditLog(300);
 };
 
-/** Ni el token ni la frase salen del servidor. */
+/** Neither the token nor the passphrase leaves the server. */
 export function panelBackupSettings({ store }: Deps, actor: User) {
   requireRole(actor, 'super_admin');
   const current = store.panelBackup();
@@ -25,8 +25,8 @@ export function savePanelBackup(deps: Deps, actor: User, input: { url: string; a
   const same = current?.s3.url === input.url && current.s3.app === input.app;
   const token = input.token || (same ? current.s3.token : undefined);
   const passphrase = input.passphrase || current?.passphrase;
-  if (!token) throw new DomainError('value_required', 'Escribe el token de Blobgate.');
-  if (!passphrase) throw new DomainError('value_required', 'Escribe la frase de cifrado.');
+  if (!token) throw new DomainError('value_required', 'Enter the Blobgate token.');
+  if (!passphrase) throw new DomainError('value_required', 'Enter the encryption passphrase.');
   deps.store.savePanelBackup({
     s3: { url: input.url, app: input.app, prefix: input.prefix, token }, passphrase, time: input.time,
     nextRunAt: nextRun({ kind: 'daily', time: input.time }, deps.now()), copies: same ? current.copies : [], last: current?.last,
@@ -56,7 +56,7 @@ export async function runPanelBackup(deps: Deps) {
       if (!removed.ok) break;
       copies.shift();
     }
-    // Se relee por si cambiaron los ajustes mientras subía.
+    // Read again in case the settings changed while it was uploading.
     const latest = deps.store.panelBackup()!;
     deps.store.savePanelBackup({ ...latest, copies, last: { at: at.toISOString(), ok: result.ok, log: result.log.replaceAll(s3.token, '***').slice(-2000) } });
   } finally {
@@ -66,7 +66,7 @@ export async function runPanelBackup(deps: Deps) {
 
 export function startPanelBackup(deps: Deps, actor: User) {
   requireRole(actor, 'super_admin');
-  if (!deps.store.panelBackup()) throw new DomainError('not_found', 'El respaldo del panel no está configurado.');
+  if (!deps.store.panelBackup()) throw new DomainError('not_found', 'The panel backup is not configured.');
   return { done: runPanelBackup(deps) };
 }
 

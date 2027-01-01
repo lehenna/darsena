@@ -8,6 +8,7 @@
     "./styles": "./src/styles.ts"
   },
   "dependencies": {
+    "@deploy/contracts": "workspace:*",
     "@fontsource-variable/national-park": "^6.0.2",
     "@sillarui/core": "1.5.0",
     "@sillarui/react": "1.5.0",

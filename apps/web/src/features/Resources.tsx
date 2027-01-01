@@ -1,5 +1,5 @@
 import type { Member, Resource, ResourceKind, Resources as Found } from '@deploy/contracts';
-import { Button, Chip, DataTable, Empty, Form, IconButton, Listed, Modal, Notice, PageHeader, Tabs, TextField } from '@deploy/ui';
+import { Button, Chip, DataTable, Empty, Form, IconButton, Listed, Modal, msg, Notice, PageHeader, t, Tabs, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction, type PendingAction } from './ConfirmAction.tsx';
@@ -7,16 +7,23 @@ import { PLACES } from './glossary.ts';
 import { Topic } from './help.tsx';
 import { useLoad } from './useLoad.ts';
 
-const KINDS: Record<ResourceKind, { label: string; one: string; create?: string }> = {
-  volumes: { label: 'Volúmenes', one: 'el volumen', create: 'Crear volumen' },
-  networks: { label: 'Redes', one: 'la red', create: 'Crear red' },
-  images: { label: 'Imágenes', one: 'la imagen' },
+const KINDS: Record<ResourceKind, { label: string; remove: string; create?: string }> = {
+  volumes: { label: msg('Volumes'), remove: msg('Delete the volume {name}?'), create: msg('Create volume') },
+  networks: { label: msg('Networks'), remove: msg('Delete the network {name}?'), create: msg('Create network') },
+  images: { label: msg('Images'), remove: msg('Delete the image {name}?') },
 };
 
+const inUse = (resource: Resource) => resource.users.length > 0 || Boolean(resource.inUse);
+
 function state(resource: Resource) {
-  if (resource.users.length) return <Chip tone="ok">En uso</Chip>;
-  if (resource.keptBy) return <Chip tone="info">Reservado</Chip>;
-  return <Chip tone="off">Sin usar</Chip>;
+  if (inUse(resource)) return <Chip tone="ok">{t('In use')}</Chip>;
+  if (resource.keptBy) return <Chip tone="info">{t('Reserved')}</Chip>;
+  return <Chip tone="off">{t('Unused')}</Chip>;
+}
+
+function who(resource: Resource) {
+  if (resource.users.length) return resource.users.join(', ');
+  return resource.keptBy ? t(resource.keptBy) : '—';
 }
 
 export function Resources({ me }: { me: Member }) {
@@ -24,44 +31,44 @@ export function Resources({ me }: { me: Member }) {
   const [kind, setKind] = useState<ResourceKind>('volumes');
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<PendingAction>();
-  // Borrar un volumen son datos perdidos: solo super_admin.
+  // Deleting a volume loses data: super_admin only.
   const canRemove = kind !== 'volumes' || me.role === 'super_admin';
-  const { one, create } = KINDS[kind];
+  const { remove, create } = KINDS[kind];
 
   const askRemoval = (resource: Resource) => setRemoving({
-    title: `¿Borrar ${one} ${resource.name}?`,
-    label: 'Borrar',
-    description: kind === 'volumes' ? 'Sus datos se pierden para siempre. Si dudas, haz antes una copia.' : 'No se puede deshacer.',
+    title: t(remove, { name: resource.name }),
+    label: t('Delete'),
+    description: kind === 'volumes' ? t('Its data is lost forever. If in doubt, make a copy first.') : t('This cannot be undone.'),
     phrase: kind === 'volumes' ? resource.name : undefined,
     run: (confirm) => void act(() => api('DELETE', `/resources/${kind}/${encodeURIComponent(resource.id)}${confirm ? `?confirm=${encodeURIComponent(confirm)}` : ''}`)),
   });
 
   return (
     <>
-      <PageHeader title={PLACES.resources.name} term={PLACES.resources.term} subtitle="Lo que Docker tiene en este servidor."
-        actions={create && <Button intent="primary" onClick={() => setCreating(true)}>{create}</Button>} />
+      <PageHeader title={t(PLACES.resources.name)} term={t(PLACES.resources.term)} subtitle={t('What Docker has on this server.')}
+        actions={create && <Button intent="primary" onClick={() => setCreating(true)}>{t(create)}</Button>} />
       <Topic id="resources" />
       {error && !creating && <Notice tone="danger">{error}</Notice>}
-      <Tabs label="Tipo de recurso" value={kind} onChange={setKind}
-        tabs={(Object.keys(KINDS) as ResourceKind[]).map((value) => ({ value, label: KINDS[value].label }))} />
-      <Listed items={data?.[kind]} failed={Boolean(error)} empty={<Empty title="No hay nada" />}>{(items) => (
-        <DataTable caption={KINDS[kind].label} columns={['Nombre', 'Estado', 'Quién', '']}
+      <Tabs label={t('Resource type')} value={kind} onChange={setKind}
+        tabs={(Object.keys(KINDS) as ResourceKind[]).map((value) => ({ value, label: t(KINDS[value].label) }))} />
+      <Listed items={data?.[kind]} failed={Boolean(error)} empty={<Empty title={t('There is nothing')} />}>{(items) => (
+        <DataTable caption={t(KINDS[kind].label)} columns={[t('Name'), t('Status'), t('Who'), '']}
           rows={items.map((resource) => ({
             id: resource.id,
             cells: [
               <code className="ui-wrap">{resource.name}</code>,
               state(resource),
-              resource.users.join(', ') || resource.keptBy || '—',
-              canRemove && !resource.users.length && !resource.keptBy ? <IconButton icon="remove" intent="danger" label={`Borrar ${resource.name}`} onClick={() => askRemoval(resource)} /> : null,
+              who(resource),
+              canRemove && !inUse(resource) && !resource.keptBy ? <IconButton icon="remove" intent="danger" label={t('Delete {name}', { name: resource.name })} onClick={() => askRemoval(resource)} /> : null,
             ],
           }))} />
       )}</Listed>
       {creating && (
-        <Modal title={create!} onClose={() => setCreating(false)}>
+        <Modal title={t(create!)} onClose={() => setCreating(false)}>
           {error && <Notice tone="danger">{error}</Notice>}
           <Form onSubmit={async (values) => { if (await act(() => api('POST', `/resources/${kind}`, values))) setCreating(false); }}>
-            <TextField name="name" label="Nombre" hint="Letras, números, puntos y guiones." required />
-            <div><Button intent="primary" submit>Crear</Button></div>
+            <TextField name="name" label={t('Name')} hint={t('Letters, numbers, dots and hyphens.')} required />
+            <div><Button intent="primary" submit>{t('Create')}</Button></div>
           </Form>
         </Modal>
       )}
