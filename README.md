@@ -2,7 +2,7 @@
 
 A self-hosted panel to deploy your apps on Docker Swarm from GitHub releases, over Tailscale.
 
-**[Website](https://lehenna.github.io/darsena/)** · **[Try the demo](https://lehenna.github.io/darsena/demo/)** (simulated, runs in your browser)
+**[Website](https://darsena.lehenna.com/)** · **[Try the demo](https://darsena.lehenna.com/demo/)** (simulated, runs in your browser)
 
 - A map per environment: what runs, its state and who uses what.
 - Apps from a repository; PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Blobgate ready to use.
