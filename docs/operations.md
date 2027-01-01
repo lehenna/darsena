@@ -2,14 +2,14 @@
 
 ## Databases and services
 
-Create them with **Añadir**. In an app, **Conexiones → Conectar** creates its own user and database, joins it to that
-service's network and gives it the connection variable on the next deploy. "Cuenta principal" is for data that already
+Create them with **Add**. In an app, **Connections → Connect** creates its own user and database, joins it to that
+service's network and gives it the connection variable on the next deploy. "Main account" is for data that already
 existed. Deploy the service first. Disconnecting never deletes data.
 
 ## Blobgate
 
-Blobgate 0.3.0 or later can be administered from the panel. In Blobgate create a management token (*Mi cuenta → Crear
-token → Gestionar*) and save it in the Blobgate service, under **Conexiones**. From then on, connecting an app asks for a
+Blobgate 0.3.0 or later can be administered from the panel. In Blobgate create a management token (*My account → Create
+token → Manage*) and save it in the Blobgate service, under **Connections**. From then on, connecting an app asks for a
 bucket, creates the app's own space and token, and passes `BLOBGATE_APP` and `BLOBGATE_TOKEN` on the next deploy.
 Disconnecting removes that access; the files stay.
 
@@ -19,7 +19,7 @@ Blobgate keeps its data in SQLite unless you connect it to a PostgreSQL service,
 
 ## Resources
 
-**Recursos** lists volumes, networks and images of the server where the panel runs, with who uses each one. Only what
+**Resources** lists volumes, networks and images of the server where the panel runs, with who uses each one. Only what
 nobody uses or reserves can be deleted. Deleting a volume needs the super administrator, and typing its name.
 
 ## Backups
@@ -27,7 +27,7 @@ nobody uses or reserves can be deleted. Deleting a volume needs the super admini
 Database backups go to S3 through [Blobgate](https://github.com/lehenna/blobgate). PostgreSQL, MySQL, MariaDB and MongoDB
 copies include every app's database. Try a restore in a test environment: an untested backup is not a backup.
 
-The panel can back itself up under *Ajustes*. To restore it:
+The panel can back itself up under *Settings*. To restore it:
 
 ```sh
 PANEL_BACKUP_PASSPHRASE=... node apps/server/src/cli.ts restore-backup <file.enc> <empty-folder>
@@ -35,7 +35,7 @@ PANEL_BACKUP_PASSPHRASE=... node apps/server/src/cli.ts restore-backup <file.enc
 
 ## Several servers
 
-One panel manages the cluster; other servers only join the Swarm (*Servidores → Añadir servidor*).
+One panel manages the cluster; other servers only join the Swarm (*Servers → Add server*).
 
 - The panel and Traefik stay on the node labeled `darsena.panel=true`.
 - What has a volume stays on its server.

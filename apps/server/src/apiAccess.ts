@@ -1,25 +1,25 @@
-import type { ApiScope } from '@deploy/core';
+import { msg, type ApiScope } from '@deploy/core';
 
-// Lo que un token nunca hace, sea cual sea su alcance: dar accesos a personas o a
-// programas, y cambiar dónde van las copias y credenciales del propio panel.
+// What a token never does, whatever its scope: give access to people or programs,
+// and change where the panel's own backups and credentials go.
 const NEVER: RegExp[] = [/^\/(members|tokens|auth)(\/|$)/, /^\/nodes\/join$/];
 const NEVER_WRITE: RegExp[] = [/^\/settings(\/|$)/, /^\/apps\/[^/]+\/[^/]+\/blobgate$/];
 
-/** Poner en marcha lo que ya está configurado. */
+/** Putting to run what is already configured. */
 const DEPLOY: RegExp[] = [
   /^\/apps\/[^/]+\/[^/]+\/(deployments|restart)$/, /^\/deployments\/[^/]+\/rollback$/,
   /^\/projects\/[^/]+\/[^/]+\/deploy-pending$/, /^\/jobs\/[^/]+\/run$/,
 ];
 
-/** Por qué un token con ese alcance no puede hacer la petición; nada si puede. */
+/** Why a token with that scope cannot make the request; nothing if it can. */
 export function tokenRefusal(scope: ApiScope, method: string, path: string): string | undefined {
   const reading = method === 'GET' || method === 'HEAD';
   if (NEVER.some((r) => r.test(path)) || (!reading && NEVER_WRITE.some((r) => r.test(path)))) {
-    return 'Esto solo lo puede hacer una persona con sesión, no un token.';
+    return msg('Only a signed-in person can do this, not a token.');
   }
-  // Borrar un volumen son datos perdidos: solo una persona.
-  if (method === 'DELETE' && path.startsWith('/resources/volumes/')) return 'Los volúmenes solo los borra una persona con sesión.';
+  // Deleting a volume loses data: only a person.
+  if (method === 'DELETE' && path.startsWith('/resources/volumes/')) return msg('Only a signed-in person can delete volumes.');
   if (reading || scope === 'full') return undefined;
-  if (scope === 'read') return 'Este token solo puede leer.';
-  return DEPLOY.some((r) => r.test(path)) ? undefined : 'Este token solo puede leer y desplegar.';
+  if (scope === 'read') return msg('This token can only read.');
+  return DEPLOY.some((r) => r.test(path)) ? undefined : msg('This token can only read and deploy.');
 }

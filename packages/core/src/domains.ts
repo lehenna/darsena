@@ -2,22 +2,22 @@ import { requireRole } from './access.ts';
 import { covers, DomainError, type Domain, type Environment, type User } from './domain.ts';
 import type { Deps } from './ports.ts';
 
-/** El dominio registrado más específico que cubre ese nombre. */
+/** The most specific registered domain that covers that name. */
 export const domainFor = (domains: Domain[], host: string) =>
   domains.filter((d) => host === d.name || host.endsWith(`.${d.name}`)).sort((a, b) => b.name.length - a.name.length)[0];
 
 export function certificateFor(domains: Domain[], host: string, environment: Environment) {
   const domain = domainFor(domains, host);
   if (!domain?.environments.includes(environment)) {
-    throw new DomainError('domain_not_allowed', `${host} no pertenece a un dominio habilitado para ${environment}.`);
+    throw new DomainError('domain_not_allowed', '{host} does not belong to a domain enabled for {environment}.', { host, environment });
   }
   if (domain.tls === 'custom' && !covers(domain.custom!.names, host)) {
-    throw new DomainError('domain_not_allowed', `El certificado de ${domain.name} no cubre ${host}.`);
+    throw new DomainError('domain_not_allowed', 'The certificate of {domain} does not cover {host}.', { domain: domain.name, host });
   }
   return { mode: domain.tls, base: domain.name };
 }
 
-/** La clave no sale del servidor: solo qué cubre y cuándo caduca. */
+/** The key never leaves the server: only what it covers and when it expires. */
 const publicDomain = ({ custom, ...domain }: Domain) => ({ ...domain, certificate: custom && { names: custom.names, expiresAt: custom.expiresAt } });
 
 export const listDomains = ({ store }: Deps) => store.domains().map(publicDomain);
@@ -25,12 +25,12 @@ export const listDomains = ({ store }: Deps) => store.domains().map(publicDomain
 export const publishCertificates = ({ store, certificates }: Deps) =>
   certificates.publish(store.domains().flatMap((d) => (d.custom ? [{ name: d.name, certificate: d.custom.certificate, privateKey: d.custom.privateKey }] : [])));
 
-/** Ningún cambio puede dejar un nombre ya configurado sin dominio que lo permita. */
+/** No change may leave a configured name without a domain that allows it. */
 function assertHostsCovered({ store }: Deps, next: Domain[]) {
   const current = store.domains();
   for (const { host, environment } of store.configuredHosts()) {
     if (domainFor(current, host) && !domainFor(next, host)?.environments.includes(environment)) {
-      throw new DomainError('conflict', `${host} está en uso en ${environment}. Cámbialo antes.`);
+      throw new DomainError('conflict', '{host} is in use in {environment}. Change it first.', { host, environment });
     }
   }
 }
@@ -39,24 +39,24 @@ export interface DomainInput { name: string; environments: Environment[]; tls: D
 
 export function saveDomain(deps: Deps, actor: User, input: DomainInput, id?: string) {
   const unknown = input.environments.find((e) => !deps.store.environments().some((known) => known.slug === e));
-  if (unknown) throw new DomainError('not_found', `El entorno "${unknown}" no existe.`);
+  if (unknown) throw new DomainError('not_found', 'The environment "{slug}" does not exist.', { slug: unknown });
   requireRole(actor, 'admin');
   const { store, tokens, now } = deps;
   const saved = store.transaction(() => {
     const all = store.domains();
-    if (id && !all.some((d) => d.id === id)) throw new DomainError('not_found', 'El dominio no existe.');
-    if (all.some((d) => d.name === input.name && d.id !== id)) throw new DomainError('conflict', 'Ese dominio ya está registrado.');
+    if (id && !all.some((d) => d.id === id)) throw new DomainError('not_found', 'The domain does not exist.');
+    if (all.some((d) => d.name === input.name && d.id !== id)) throw new DomainError('conflict', 'That domain is already registered.');
     let custom: Domain['custom'];
     if (input.tls === 'custom') {
-      // Sin archivos nuevos se conserva el certificado guardado.
+      // Without new files the saved certificate is kept.
       const current = all.find((d) => d.id === id)?.custom;
       const certificate = input.certificate || current?.certificate;
       const privateKey = input.privateKey || current?.privateKey;
-      if (!certificate || !privateKey) throw new DomainError('value_required', 'Pega el certificado y la clave privada.');
+      if (!certificate || !privateKey) throw new DomainError('value_required', 'Paste the certificate and the private key.');
       custom = { certificate, privateKey, ...deps.certificates.inspect(certificate, privateKey, now()) };
       for (const { host } of store.configuredHosts()) {
         if (domainFor([{ ...input, id: '' }], host) && !covers(custom.names, host)) {
-          throw new DomainError('conflict', `El certificado no cubre ${host}, que está en uso.`);
+          throw new DomainError('conflict', 'The certificate does not cover {host}, which is in use.', { host });
         }
       }
     }
@@ -75,7 +75,7 @@ export function deleteDomain(deps: Deps, actor: User, id: string) {
   const { store, now } = deps;
   store.transaction(() => {
     const domain = store.domains().find((d) => d.id === id);
-    if (!domain) throw new DomainError('not_found', 'El dominio no existe.');
+    if (!domain) throw new DomainError('not_found', 'The domain does not exist.');
     assertHostsCovered(deps, store.domains().filter((d) => d.id !== id));
     store.deleteDomain(id);
     store.audit(now().toISOString(), actor.id, 'domain.deleted', domain.name);

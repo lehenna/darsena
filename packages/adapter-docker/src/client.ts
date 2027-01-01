@@ -8,7 +8,7 @@ export const query = (filters: object) => encodeURIComponent(JSON.stringify(filt
 export const authHeader = (auth?: RegistryAuth): Record<string, string> =>
   auth ? { 'x-registry-auth': Buffer.from(JSON.stringify({ ...auth, serveraddress: 'ghcr.io' })).toString('base64url') } : {};
 
-/** Los logs de Docker vienen en tramas: 1 byte de flujo, 3 vacíos, 4 de longitud y el texto. */
+/** Docker logs come in frames: 1 byte of stream, 3 empty, 4 of length and the text. */
 export function demux(data: Buffer): string {
   const parts: Buffer[] = [];
   let offset = 0;
@@ -34,7 +34,7 @@ export function dockerClient(target: DockerTarget) {
         },
       );
       req.on('timeout', () => req.destroy(new Error('timeout')));
-      req.on('error', () => reject(new DomainError('docker_error', 'No se pudo conectar con Docker.')));
+      req.on('error', () => reject(new DomainError('docker_error', 'Could not connect to Docker.')));
       req.end(data);
     });
   }
@@ -49,7 +49,7 @@ export function dockerClient(target: DockerTarget) {
     return { status, body: parsed };
   }
 
-  const failed = (body: any, status: number) => new DomainError('docker_error', `Docker: ${body?.message ?? status}`);
+  const failed = (body: any, status: number) => new DomainError('docker_error', 'Docker: {reason}', { reason: body?.message ?? status });
 
   async function ok(method: string, path: string, body?: object, headers?: Record<string, string>, timeout?: number) {
     const response = await call(method, path, body, headers, timeout);

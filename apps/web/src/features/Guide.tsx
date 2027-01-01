@@ -1,52 +1,52 @@
-import { DataTable, Help, Muted, PageHeader, Panel } from '@deploy/ui';
+import { DataTable, Help, Muted, PageHeader, Panel, t } from '@deploy/ui';
 import { PLACES } from './glossary.ts';
-import { LINKS, Topic } from './help.tsx';
+import { LINKS, Topic, translated } from './help.tsx';
 
 export function Guide() {
   return (
     <>
-      <PageHeader title={PLACES.guide.name} term={PLACES.guide.term} subtitle="Lo básico primero; lo demás, plegado." />
-      <Panel title="Los nombres del puerto">
-        <Muted>Dársena usa palabras de puerto en algunas secciones. Al lado va siempre el nombre de toda la vida.</Muted>
-        <DataTable caption="Glosario" columns={['En Dársena', 'Es', 'Para qué sirve']}
-          rows={Object.entries(PLACES).map(([id, place]) => ({ id, cells: [<strong>{place.name}</strong>, place.term ?? place.name, place.about] }))} />
+      <PageHeader title={t(PLACES.guide.name)} term={t(PLACES.guide.term)} subtitle={t('The basics first; the rest, folded.')} />
+      <Panel title={t('The harbor names')}>
+        <Muted>{t('Dársena uses harbor words in some sections. The everyday name always sits next to them.')}</Muted>
+        <DataTable caption={t('Glossary')} columns={[t('In Dársena'), t('It is'), t('What it is for')]}
+          rows={Object.entries(PLACES).map(([id, place]) => ({ id, cells: [<strong>{t(place.name)}</strong>, t(place.term ?? place.name), t(place.about)] }))} />
       </Panel>
-      <Panel title="Publicar una app en 4 pasos">
-        <Muted>1. En Puerto pulsa Añadir y elige tu repositorio.</Muted>
-        <Muted>2. Si necesita una base de datos, añádela y conéctala en la pestaña Conexiones.</Muted>
-        <Muted>3. Pon sus variables y, si debe verse en internet, un dominio en Configuración.</Muted>
-        <Muted>4. Despliega eligiendo una release. El mapa te dice si quedó en verde.</Muted>
+      <Panel title={t('Publish an app in 4 steps')}>
+        <Muted>{t('1. In Port press Add and choose your repository.')}</Muted>
+        <Muted>{t('2. If it needs a database, add it and connect it in the Connections tab.')}</Muted>
+        <Muted>{t('3. Set its variables and, if it must be visible on the internet, a domain in Configuration.')}</Muted>
+        <Muted>{t('4. Deploy by choosing a release. The map tells you whether it came up green.')}</Muted>
       </Panel>
-      <Panel title="Palabras que verás">
-        <Help title="Imagen, servicio y réplica" links={[LINKS.docker, LINKS.swarm]}>
-          <p>La imagen es tu app empaquetada. Un servicio es esa imagen corriendo. Las réplicas son copias iguales para aguantar más o no cortar al actualizar.</p>
+      <Panel title={t('Words you will see')}>
+        <Help title={t('Image, service and replica')} links={[LINKS.docker, LINKS.swarm].map(translated)}>
+          <p>{t('The image is your app packaged. A service is that image running. Replicas are identical copies to take more load or avoid downtime when updating.')}</p>
         </Help>
-        <Help title="Volumen">
-          <p>La carpeta donde una base guarda sus datos. Sobrevive a despliegues. Dársena nunca la borra sola.</p>
+        <Help title={t('Volume')}>
+          <p>{t('The folder where a database keeps its data. It survives deployments. Dársena never deletes it on its own.')}</p>
         </Help>
-        <Help title="Entorno">
-          <p>Una instalación separada de lo mismo, con sus variables y datos: por ejemplo Quality para probar y Producción para la gente.</p>
+        <Help title={t('Environment')}>
+          <p>{t('A separate installation of the same thing, with its own variables and data: for example Quality to try things out and Production for people.')}</p>
         </Help>
-        <Help title="Red">
-          <p>Quién puede hablar con quién. Cada servicio tiene la suya y solo entran las apps conectadas.</p>
-        </Help>
-      </Panel>
-      <Panel title="Bases de datos">
-        <Help title="Aprende cada una" links={[LINKS.postgres, LINKS.mysql, LINKS.mariadb, LINKS.mongodb, LINKS.redis]}>
-          <p>PostgreSQL es la opción habitual si no sabes cuál. Redis es para caché y colas, no como único sitio de datos importantes.</p>
-        </Help>
-        <Help title="Avanzado: compartir una base">
-          <p>Cada app recibe su usuario y su base. "Cuenta principal" da acceso total y solo tiene sentido para datos que ya existían.</p>
-          <p>En Redis cada app tiene usuario y contraseña propios, pero las claves son comunes: usa un prefijo por app.</p>
+        <Help title={t('Network')}>
+          <p>{t('Who can talk to whom. Each service has its own and only connected apps get in.')}</p>
         </Help>
       </Panel>
-      <Panel title="Cuando algo va mal">
+      <Panel title={t('Databases')}>
+        <Help title={t('Learn each one')} links={[LINKS.postgres, LINKS.mysql, LINKS.mariadb, LINKS.mongodb, LINKS.redis].map(translated)}>
+          <p>{t('PostgreSQL is the usual choice if you do not know which. Redis is for cache and queues, not as the only home of important data.')}</p>
+        </Help>
+        <Help title={t('Advanced: sharing a database')}>
+          <p>{t('Each app gets its own user and database. "Main account" gives full access and only makes sense for data that already existed.')}</p>
+          <p>{t('In Redis each app has its own user and password, but keys are shared: use a prefix per app.')}</p>
+        </Help>
+      </Panel>
+      <Panel title={t('When something goes wrong')}>
         <Topic id="logs" />
-        <Help title="El despliegue falló">
-          <p>Mira el mensaje en Despliegue y luego los logs. Lo habitual: falta una variable, el puerto interno no coincide o la base no está conectada.</p>
+        <Help title={t('The deployment failed')}>
+          <p>{t('Look at the message in Deployment and then at the logs. The usual causes: a missing variable, the wrong internal port or a database that is not connected.')}</p>
         </Help>
-        <Help title="Avanzado: volver atrás">
-          <p>En Despliegue, abre Historial y rollback. Recupera imagen y variables de aquella vez; no deshace cambios en los datos.</p>
+        <Help title={t('Advanced: rolling back')}>
+          <p>{t('In Deployment, open History and rollback. It brings back the image and variables of that time; it does not undo changes in the data.')}</p>
         </Help>
       </Panel>
     </>

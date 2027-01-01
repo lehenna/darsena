@@ -1,6 +1,6 @@
 @import '@sillarui/styles/styles.css';
 @import '@fontsource-variable/national-park';
-/* El mismo tema que el panel. */
+/* The same theme as the panel. */
 @import '../../packages/ui/src/theme.css';
 
 :root {
@@ -28,7 +28,7 @@ body { margin: 0; font-family: var(--sl-font); background: var(--sl-color-bg); c
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
-/* La identidad del puerto, sobre las piezas de la web. */
+/* The harbor identity, over the website's pieces. */
 .hero .ui-harbor { max-width: 24rem; margin-top: 1rem; }
 .sl-section > h2::after { content: ''; display: block; width: 72px; height: 8px; margin-top: .35rem; background: linear-gradient(90deg, var(--sl-color-accent), var(--d-wake)); -webkit-mask: var(--d-wave) repeat-x; mask: var(--d-wave) repeat-x; }
 .sl-section > h2::before { display: none; }

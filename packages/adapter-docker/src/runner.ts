@@ -14,11 +14,11 @@ interface Container {
   volume?: string;
   auth?: RegistryAuth;
   user?: string;
-  /** Archivo que se deja en /tmp antes de arrancar. */
+  /** File left in /tmp before starting. */
   file?: { name: string; data: Uint8Array };
 }
 
-/** Un tar de un solo archivo, que es lo que pide la API de Docker. */
+/** A single-file tar, which is what the Docker API asks for. */
 export function tar(name: string, data: Uint8Array): Buffer {
   const header = Buffer.alloc(512);
   const octal = (value: number, offset: number, length: number) => header.write(value.toString(8).padStart(length - 1, '0'), offset);
@@ -35,7 +35,7 @@ export function tar(name: string, data: Uint8Array): Buffer {
   return Buffer.concat([header, data, Buffer.alloc((512 - (data.length % 512)) % 512 + 1024)]);
 }
 
-/** Contenedores de un solo uso: se crean, se leen sus logs y se borran. */
+/** Single-use containers: created, their logs read, then deleted. */
 export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/curl:8.11.1'): Runner {
   const { raw, call, ok, failed } = dockerClient(target);
 
@@ -68,17 +68,17 @@ export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/cur
       const logs = await raw('GET', `/containers/${id}/logs?stdout=1&stderr=1&tail=200`);
       return { ok: StatusCode === 0, log: demux(logs.data) };
     } finally {
-      // v=true borra también los volúmenes anónimos que declare la imagen.
+      // v=true also deletes the anonymous volumes the image declares.
       await call('DELETE', `/containers/${id}?force=true&v=true`);
     }
   }
 
   const curl = (script: string, env: Record<string, string>, volume?: string) =>
     run({ image: helperImage, entrypoint: ['sh', '-c'], cmd: [script], env, network: PUBLIC_NETWORK, volume });
-  // El token entra por stdin de curl para que no aparezca en la lista de procesos.
+  // The token goes in through curl's stdin so it does not show in the process list.
   const AUTH = `printf 'header = "Authorization: Bearer %s"\\n' "$TOKEN" | curl -K - -fsS`;
 
-  /** Volumen de paso entre el contenedor que vuelca y el que sube. */
+  /** Pass-through volume between the container that dumps and the one that uploads. */
   async function withVolume<T>(work: (volume: string) => Promise<T>): Promise<T> {
     const volume = `darsena-backup-${randomUUID()}`;
     await ok('POST', '/volumes/create', { Name: volume, Labels: { 'darsena.managed': 'true' } });
@@ -91,7 +91,7 @@ export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/cur
 
   return {
     restore: ({ image, env, network, command, auth, download }) => withVolume(async (volume) => {
-      // Un volumen nuevo es de root: la descarga corre como root y la deja legible.
+      // A new volume belongs to root: the download runs as root and leaves it readable.
       const got = await run({
         image: helperImage, entrypoint: ['sh', '-c'], user: '0', network: PUBLIC_NETWORK, volume,
         env: { TOKEN: download.token, URL: download.url },
@@ -117,7 +117,7 @@ export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/cur
           { TOKEN: upload.token, URL: upload.url }, volume,
         );
         const bytes = sent.log.match(/bytes=\s*(\d+)/)?.[1];
-        return { ok: sent.ok, log: `${dump.log}${sent.ok ? sent.log : sent.log || 'El volcado quedó vacío o no se pudo subir.'}`, bytes: bytes ? Number(bytes) : undefined };
+        return { ok: sent.ok, log: `${dump.log}${sent.ok ? sent.log : sent.log || 'The dump came out empty or could not be uploaded.'}`, bytes: bytes ? Number(bytes) : undefined };
     }),
 
     http: ({ method, url }) =>

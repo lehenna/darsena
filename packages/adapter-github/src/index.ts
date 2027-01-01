@@ -1,9 +1,9 @@
 import { createPrivateKey, createSign } from 'node:crypto';
-import { DomainError, type GitHubGateway } from '@deploy/core';
+import { DomainError, msg, type GitHubGateway } from '@deploy/core';
 
 export { ghcrRegistry } from './registry.ts';
 
-/** Solo se aceptan avatares del dominio que permite la CSP. */
+/** Only avatars from the domain the CSP allows are accepted. */
 const profile = (user: { id: unknown; login: unknown; name?: unknown; avatar_url?: unknown }) => ({
   id: Number(user.id),
   login: String(user.login),
@@ -21,7 +21,7 @@ export function appJwt(appId: number, privateKey: string, now = Date.now()): str
   try {
     key = createPrivateKey(privateKey);
   } catch {
-    throw new DomainError('invalid_app', 'La clave privada no es un PEM válido.');
+    throw new DomainError('invalid_app', 'The private key is not valid PEM.');
   }
   const seconds = Math.floor(now / 1000);
   const body = `${base64url({ alg: 'RS256', typ: 'JWT' })}.${base64url({ iat: seconds - 60, exp: seconds + 540, iss: String(appId) })}`;
@@ -35,28 +35,28 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
       signal: AbortSignal.timeout(10_000),
       headers: { accept: 'application/vnd.github+json', 'user-agent': 'deploy-dashboard', ...init.headers },
     }).catch(() => {
-      throw new DomainError('github_error', 'No se pudo conectar con GitHub.');
+      throw new DomainError('github_error', 'Could not connect to GitHub.');
     });
     return { status: response.status, ok: response.ok, body: (await response.json().catch(() => ({}))) as any };
   }
 
-  /** Token de la instalación que cubre ese repositorio. */
+  /** Token of the installation that covers that repository. */
   async function repoToken(appId: number, privateKey: string, repo: string) {
     const headers = { authorization: `Bearer ${appJwt(appId, privateKey)}` };
     const installation = await call(`${urls.api}/repos/${repo}/installation`, { headers });
-    if (!installation.ok) throw new DomainError('github_error', `La GitHub App no está instalada en ${repo}.`);
+    if (!installation.ok) throw new DomainError('github_error', 'The GitHub App is not installed in {repo}.', { repo });
     const token = await call(`${urls.api}/app/installations/${installation.body.id}/access_tokens`, { method: 'POST', headers });
-    if (!token.ok) throw new DomainError('github_error', 'No se pudo obtener acceso al repositorio.');
+    if (!token.ok) throw new DomainError('github_error', 'Could not get access to the repository.');
     return { authorization: `Bearer ${token.body.token}` };
   }
 
   return {
     async checks(appId, privateKey, repo, sha) {
       const list = await call(`${urls.api}/repos/${repo}/commits/${sha}/check-runs?per_page=100`, { headers: await repoToken(appId, privateKey, repo) });
-      if (!list.ok) throw new DomainError('github_error', 'No se pudo leer el CI. La App necesita el permiso Checks: read.');
+      if (!list.ok) throw new DomainError('github_error', 'Could not read CI. The App needs the Checks: read permission.');
       const runs = list.body.check_runs as { name: string; status: string; conclusion: string | null }[];
-      if (!runs.length) return { ok: false, detail: 'ese commit no tiene ninguna comprobación.' };
-      if (list.body.total_count > runs.length) return { ok: false, detail: 'tiene más de 100 comprobaciones y no se pueden revisar todas.' };
+      if (!runs.length) return { ok: false, detail: msg('that commit has no checks.') };
+      if (list.body.total_count > runs.length) return { ok: false, detail: msg('it has more than 100 checks and they cannot all be reviewed.') };
       const bad = runs.filter((r) => r.status !== 'completed' || !['success', 'neutral', 'skipped'].includes(r.conclusion ?? ''));
       return { ok: !bad.length, detail: bad.map((r) => `${r.name} (${r.conclusion ?? r.status})`).join(', ') };
     },
@@ -65,7 +65,7 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
     },
     async releases(appId, privateKey, repo) {
       const list = await call(`${urls.api}/repos/${repo}/releases?per_page=50`, { headers: await repoToken(appId, privateKey, repo) });
-      if (!list.ok) throw new DomainError('github_error', 'No se pudieron leer las releases. La App necesita el permiso Contents: read.');
+      if (!list.ok) throw new DomainError('github_error', 'Could not read the releases. The App needs the Contents: read permission.');
       return (list.body as any[]).filter((r) => !r.draft).map((r) => ({
         tag: String(r.tag_name), name: String(r.name || r.tag_name), publishedAt: String(r.published_at), prerelease: Boolean(r.prerelease),
       }));
@@ -81,12 +81,12 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
 
     async commitOf(appId, privateKey, repo, ref) {
       const commit = await call(`${urls.api}/repos/${repo}/commits/${encodeURIComponent(ref)}`, { headers: await repoToken(appId, privateKey, repo) });
-      if (!commit.ok) throw new DomainError('github_error', `No se encontró el commit de ${ref}.`);
+      if (!commit.ok) throw new DomainError('github_error', 'The commit of {ref} was not found.', { ref });
       return String(commit.body.sha);
     },
     async describeApp(appId, privateKey) {
       const { ok, body } = await call(`${urls.api}/app`, { headers: { authorization: `Bearer ${appJwt(appId, privateKey)}` } });
-      if (!ok) throw new DomainError('invalid_app', 'GitHub rechazó el App ID o la clave privada.');
+      if (!ok) throw new DomainError('invalid_app', 'GitHub rejected the App ID or the private key.');
       return { owner: String(body.owner?.login), clientId: String(body.client_id) };
     },
     authorizeUrl({ clientId, redirectUri, state, challenge }) {
@@ -99,22 +99,22 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
         headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, code_verifier: verifier, redirect_uri: redirectUri }),
       });
-      if (!token.body.access_token) throw new DomainError('github_error', 'GitHub no aceptó el inicio de sesión. Revisa el Client Secret y la URL de callback.');
+      if (!token.body.access_token) throw new DomainError('github_error', 'GitHub did not accept the sign-in. Check the Client Secret and the callback URL.');
       const user = await call(`${urls.api}/user`, { headers: { authorization: `Bearer ${token.body.access_token}` } });
-      if (!user.ok) throw new DomainError('github_error', 'No se pudo leer el usuario de GitHub.');
+      if (!user.ok) throw new DomainError('github_error', 'Could not read the GitHub user.');
       return profile(user.body);
     },
     async repos(appId, privateKey) {
       const asApp = { authorization: `Bearer ${appJwt(appId, privateKey)}` };
       const installations = await call(`${urls.api}/app/installations?per_page=100`, { headers: asApp });
-      if (!installations.ok) throw new DomainError('github_error', 'No se pudieron leer las instalaciones de la App.');
+      if (!installations.ok) throw new DomainError('github_error', "Could not read the App's installations.");
       const repos: { fullName: string; private: boolean }[] = [];
       for (const { id } of installations.body as { id: number }[]) {
         const token = await call(`${urls.api}/app/installations/${id}/access_tokens`, { method: 'POST', headers: asApp });
-        if (!token.ok) continue; // instalación suspendida
+        if (!token.ok) continue; // suspended installation
         for (let page = 1; page <= 10; page++) {
           const list = await call(`${urls.api}/installation/repositories?per_page=100&page=${page}`, { headers: { authorization: `Bearer ${token.body.token}` } });
-          if (!list.ok) throw new DomainError('github_error', 'No se pudieron leer los repositorios.');
+          if (!list.ok) throw new DomainError('github_error', 'Could not read the repositories.');
           repos.push(...list.body.repositories.map((r: any) => ({ fullName: String(r.full_name), private: Boolean(r.private) })));
           if (list.body.repositories.length < 100) break;
         }
@@ -124,7 +124,7 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
     async userByLogin(login) {
       const { status, ok, body } = await call(`${urls.api}/users/${encodeURIComponent(login)}`);
       if (status === 404) return undefined;
-      if (!ok) throw new DomainError('github_error', 'GitHub no respondió a la búsqueda del usuario.');
+      if (!ok) throw new DomainError('github_error', 'GitHub did not answer the user lookup.');
       return body.type === 'User' ? profile(body) : undefined;
     },
   };

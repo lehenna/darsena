@@ -1,5 +1,5 @@
 import type { ComponentDetail, EnvList, EnvVariable } from '@deploy/contracts';
-import { Badge, Button, CheckField, DataTable, Empty, Form, IconButton, Loading, Modal, Muted, Notice, Row, SecretField, TextArea, TextField } from '@deploy/ui';
+import { Badge, Button, CheckField, DataTable, Empty, Form, IconButton, Loading, Modal, Muted, Notice, Row, SecretField, t, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -20,7 +20,7 @@ export function VarsTab({ component, environment, canEdit }: { component: Compon
   const editing = typeof open === 'object' ? open : undefined;
 
   async function save(values: Record<string, string>) {
-    // Vacío al editar una secreta significa "no tocar el valor".
+    // Empty when editing a secret means "leave the value alone".
     const keep = editing?.secret && !values.value;
     const change = { key: editing?.key ?? values.key!, value: keep ? undefined : values.value, secret: values.secret === 'on', build: values.build === 'on' };
     if (await patch({ set: [change] })) setOpen(undefined);
@@ -31,65 +31,65 @@ export function VarsTab({ component, environment, canEdit }: { component: Compon
   }
   const buttons = canEdit && (
     <Row>
-      <Button intent="primary" onClick={() => setOpen('new')}>Añadir variable</Button>
-      <Button onClick={() => setOpen('import')}>Importar .env</Button>
+      <Button intent="primary" onClick={() => setOpen('new')}>{t('Add variable')}</Button>
+      <Button onClick={() => setOpen('import')}>{t('Import .env')}</Button>
     </Row>
   );
 
   return (
     <>
       {error && !open && <Notice tone="danger">{error}</Notice>}
-      {data.variables.length === 0 ? <Empty title="Sin variables en este entorno">{buttons}</Empty> : (
+      {data.variables.length === 0 ? <Empty title={t('No variables in this environment')}>{buttons}</Empty> : (
         <>
           {buttons}
-          <DataTable caption="Variables" columns={['Clave', 'Valor', 'Tipo', '']}
+          <DataTable caption={t('Variables')} columns={[t('Key'), t('Value'), t('Type'), '']}
             rows={data.variables.map((v) => ({
               id: v.key,
               cells: [
                 v.key,
                 v.secret ? '••••••••' : v.value,
                 <Row>
-                  <Badge tone={v.secret ? 'warning' : 'neutral'}>{v.secret ? 'Secreta' : 'Común'}</Badge>
+                  <Badge tone={v.secret ? 'warning' : 'neutral'}>{v.secret ? t('Secret') : t('Shared')}</Badge>
                   {v.build && <Badge tone="accent">Build</Badge>}
                 </Row>,
                 canEdit ? (
                   <Row>
-                    <Button onClick={() => setOpen(v)}>Editar</Button>
-                    <IconButton icon="remove" intent="danger" label={`Borrar ${v.key}`} onClick={() => setRemoving(v.key)} />
+                    <Button onClick={() => setOpen(v)}>{t('Edit')}</Button>
+                    <IconButton icon="remove" intent="danger" label={t('Delete {name}', { name: v.key })} onClick={() => setRemoving(v.key)} />
                   </Row>
                 ) : null,
               ],
             }))} />
-          <Muted>Guardar no reinicia nada: los cambios se aplican en el próximo despliegue.</Muted>
+          <Muted>{t('Saving restarts nothing: the changes apply on the next deployment.')}</Muted>
         </>
       )}
       {(open === 'new' || editing) && (
-        <Modal title={editing ? editing.key : 'Nueva variable'} onClose={() => setOpen(undefined)}>
+        <Modal title={editing ? editing.key : t('New variable')} onClose={() => setOpen(undefined)}>
           {error && <Notice tone="danger">{error}</Notice>}
           <Form onSubmit={save}>
-            {!editing && <TextField name="key" label="Clave" required />}
+            {!editing && <TextField name="key" label={t('Key')} required />}
             {editing?.secret
-              ? <SecretField name="value" label="Nuevo valor" hint="Vacío: conserva el actual" />
-              : <TextField name="value" label="Valor" defaultValue={editing?.value} />}
-            <CheckField name="secret" label="Secreta: nadie podrá volver a leerla" defaultChecked={editing?.secret} />
-            {builds && <CheckField name="build" label="Se usa al construir la imagen (no puede ser secreta)" defaultChecked={editing?.build} />}
-            <div><Button intent="primary" submit>Guardar</Button></div>
+              ? <SecretField name="value" label={t('New value')} hint={t('Empty: keeps the current one')} />
+              : <TextField name="value" label={t('Value')} defaultValue={editing?.value} />}
+            <CheckField name="secret" label={t('Secret: nobody will be able to read it again')} defaultChecked={editing?.secret} />
+            {builds && <CheckField name="build" label={t('Used when building the image (it cannot be secret)')} defaultChecked={editing?.build} />}
+            <div><Button intent="primary" submit>{t('Save')}</Button></div>
           </Form>
         </Modal>
       )}
       {open === 'import' && (
-        <Modal title="Importar .env" onClose={() => setOpen(undefined)}>
+        <Modal title={t('Import .env')} onClose={() => setOpen(undefined)}>
           {error && <Notice tone="danger">{error}</Notice>}
           <Form onSubmit={paste}>
-            <TextArea name="dotenv" label="Contenido" hint="CLAVE=valor, una por línea" />
-            <CheckField name="secret" label="Guardar todas como secretas" defaultChecked />
-            <div><Button intent="primary" submit>Importar</Button></div>
+            <TextArea name="dotenv" label={t('Content')} hint={t('KEY=value, one per line')} />
+            <CheckField name="secret" label={t('Save all of them as secret')} defaultChecked />
+            <div><Button intent="primary" submit>{t('Import')}</Button></div>
           </Form>
         </Modal>
       )}
       {removing && (
         <ConfirmAction onClose={() => setRemoving(undefined)}
-          action={{ title: `¿Borrar ${removing}?`, label: 'Borrar', description: 'Se quitará de este entorno.', run: () => void patch({ remove: [removing] }) }} />
+          action={{ title: t('Delete {name}?', { name: removing }), label: t('Delete'), description: t('It will be removed from this environment.'), run: () => void patch({ remove: [removing] }) }} />
       )}
     </>
   );

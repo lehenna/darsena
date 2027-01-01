@@ -1,4 +1,4 @@
-/* Azul y morado claro sobre los tokens de sillarui (contraste AA en modo claro). */
+/* Blue and light purple over the sillarui tokens (AA contrast in light mode). */
 [data-accent='darsena'] {
   --sl-hue-light: #5a4bc4;
   --sl-hue-dark: #b9a2ff;
@@ -12,12 +12,12 @@ body { margin: 0; }
 .ui-table table { width: 100%; border-collapse: collapse; }
 .ui-table th, .ui-table td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 .ui-wrap { overflow-wrap: anywhere; }
-/* El panel no usa la columna lateral derecha de AppShell. */
+/* The panel does not use AppShell's right side column. */
 .sl-app-shell { --sl-app-panel-width: 0px; }
 .sl-app-shell .sl-app-panel, .sl-app-shell .sl-app-toggle { display: none; }
 .ui-end { display: flex; justify-content: flex-end; }
 .ui-actions { display: flex; align-items: center; gap: .5rem; }
-/* Neutros azulados en lugar de los verdosos. El alto contraste sigue mandando (usa !important). */
+/* Bluish neutrals instead of the greenish ones. High contrast still wins (it uses !important). */
 :root {
   --sl-color-bg: #f1f3fb;
   --sl-color-surface: #ffffff;
@@ -54,7 +54,7 @@ body { margin: 0; }
 .ui-empty strong { color: var(--sl-color-text); }
 .ui-log { max-height: 24rem; overflow: auto; margin: 0; padding: 1rem; border-radius: .75rem; background: var(--sl-color-code-bg); color: var(--sl-color-code-text); font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* National Park, servida por el propio panel (la CSP no permite fuentes externas). */
+/* National Park, served by the panel itself (the CSP does not allow external fonts). */
 :root {
   --sl-font: 'National Park Variable', ui-sans-serif, system-ui, sans-serif;
   --sl-font-display: var(--sl-font);
@@ -65,7 +65,7 @@ body { margin: 0; }
 .ui-who small { color: var(--sl-color-muted); font-weight: 400; }
 @media (max-width: 30rem) { .ui-who { display: none; } }
 
-/* Oscuro neutro, bordes muy redondos y controles en píldora. */
+/* Neutral dark, very round corners and pill-shaped controls. */
 :root { --ui-ok: #15703a; --ui-warn: #8a5300; --ui-bad: #a5262f; --ui-busy: #5a4bc4; --ui-info: #2c5bbf; }
 :root[data-theme='dark'] {
   --sl-color-bg: #090c1b;
@@ -139,7 +139,7 @@ body { margin: 0; }
 .ui-icon-button:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; }
 .ui-back { display: inline-flex; align-items: center; gap: .35rem; }
 .ui-nav-label { display: inline-flex; align-items: center; justify-content: flex-start; gap: .65rem; width: 100%; }
-/* Cada sección tiene su color en el menú; el nombre sigue siendo lo que la identifica. */
+/* Each section has its color in the menu; the name is still what identifies it. */
 .ui-nav-label svg { color: var(--ui-nav-color, currentColor); }
 .ui-nav-label[aria-current='page'] svg { color: currentColor; }
 .ui-hue-accent { --ui-nav-color: var(--ui-busy); }
@@ -148,8 +148,8 @@ body { margin: 0; }
 .ui-hue-warn { --ui-nav-color: var(--ui-warn); }
 
 /*
- * Identidad: un puerto de noche. Violeta del muelle, turquesa de la estela y la
- * línea de flotación como firma. Todo es adorno: nunca dice un estado.
+ * Identity: a harbor at night. The violet of the quay, the turquoise of the wake and the
+ * waterline as a signature. All of it is decoration: it never states a status.
  */
 :root {
   --d-wake: #0f8f7e;
@@ -172,7 +172,9 @@ body { margin: 0; }
 .ui-harbor .wake { stroke: var(--d-wake); }
 .ui-table td .ui-row { flex-wrap: nowrap; align-items: center; }
 
-/* El nombre de puerto manda; el término técnico va siempre a la vista. */
+/* The harbor name leads; the technical term is always visible. */
 .ui-nav-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .ui-nav-text small { font-size: .72rem; font-weight: 400; opacity: .72; }
 .ui-term { margin: 0 0 .15rem; color: var(--d-wake); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.ui-languages { display: inline-flex; gap: .25rem; }
+.ui-languages .ui-toggle { padding: .25rem .5rem; }

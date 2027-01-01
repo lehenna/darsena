@@ -3,11 +3,12 @@ import { registryAuth } from './deploy.ts';
 import {
   DomainError, milliseconds, type BackupPreset, type Environment, type Job, type JobRun, type JobTask, type Schedule, type User,
 } from './domain.ts';
+import { msg } from './message.ts';
 import type { Deps } from './ports.ts';
 
-/** El comando escribe la copia en $BACKUP_FILE; $HOST es el nombre del servicio en la red. */
+/** The command writes the copy to $BACKUP_FILE; $HOST is the service's name in the network. */
 const PRESETS: Record<Exclude<BackupPreset, 'custom'>, { command: string; restore?: string; extension: string }> = {
-  // Cada app tiene su base: la copia lleva las cuentas y todas las bases, no solo la principal.
+  // Each app has its own database: the copy holds the accounts and every database, not just the main one.
   postgres: {
     command: [
       'set -e; export PGPASSWORD="$POSTGRES_PASSWORD"; U="${POSTGRES_USER:-postgres}"; d=$(mktemp -d)',
@@ -19,7 +20,7 @@ const PRESETS: Record<Exclude<BackupPreset, 'custom'>, { command: string; restor
     restore: [
       'set -e; export PGPASSWORD="$POSTGRES_PASSWORD"; U="${POSTGRES_USER:-postgres}"; d=$(mktemp -d); tar xf "$BACKUP_FILE" -C "$d"',
       'q() { psql -v ON_ERROR_STOP=1 -h "$HOST" -U "$U" -d postgres -tAc "$1"; }',
-      // Solo se recrean las cuentas que faltan: las que existen conservan su contraseña actual.
+      // Only missing accounts are recreated: existing ones keep their current password.
       'for r in $(sed -n "s/^CREATE ROLE \\(.*\\);$/\\1/p" "$d/globals.sql"); do',
       '  q "select 1 from pg_roles where rolname=\'$r\'" | grep -q 1 || grep -E "^(CREATE|ALTER) ROLE $r[ ;]" "$d/globals.sql" | psql -v ON_ERROR_STOP=1 -h "$HOST" -U "$U" -d postgres',
       'done',
@@ -59,7 +60,7 @@ export type JobInput = Pick<Job, 'name' | 'schedule' | 'enabled'> & {
   task: Exclude<JobTask, { type: 'backup' }> | (Omit<Extract<JobTask, { type: 'backup' }>, 's3'> & { s3: { url: string; app: string; token?: string; prefix: string } });
 };
 
-/** El token nunca vuelve a salir del servidor. */
+/** The token never leaves the server again. */
 function publicJob(deps: Deps, job: Job) {
   const task = job.task.type === 'backup' ? { ...job.task, s3: { url: job.task.s3.url, app: job.task.s3.app, prefix: job.task.s3.prefix } } : job.task;
   return { ...job, task, runs: deps.store.jobRuns(job.id, 10).map(({ jobId, ...run }) => run) };
@@ -78,17 +79,17 @@ export function saveJob(deps: Deps, actor: User, componentId: string, environmen
     requireEnvironment(deps, environment);
     const current = id ? store.job(id) : undefined;
     if (id && (!current || current.componentId !== componentId || current.environment !== environment)) {
-      throw new DomainError('not_found', 'La tarea no existe.');
+      throw new DomainError('not_found', 'The job does not exist.');
     }
     let task = input.task as JobTask;
     if (input.task.type === 'backup') {
       const previous = current?.task.type === 'backup' ? current.task.s3 : undefined;
-      // El token guardado solo se reutiliza si el destino no cambia.
+      // The saved token is only reused if the destination does not change.
       const token = input.task.s3.token || (previous?.url === input.task.s3.url && previous.app === input.task.s3.app ? previous.token : undefined);
-      if (!token) throw new DomainError('value_required', 'Escribe el token de Blobgate.');
-      if (input.task.preset === 'custom' && !input.task.command) throw new DomainError('value_required', 'Escribe el comando del backup.');
+      if (!token) throw new DomainError('value_required', 'Enter the Blobgate token.');
+      if (input.task.preset === 'custom' && !input.task.command) throw new DomainError('value_required', 'Enter the backup command.');
       if (input.task.retention.kind === 'until' && untilEnd(input.task.retention.date) <= now()) {
-        throw new DomainError('invalid_config', 'La fecha de vencimiento ya pasó.');
+        throw new DomainError('invalid_config', 'The expiry date has already passed.');
       }
       task = { ...input.task, s3: { ...input.task.s3, token } };
     }
@@ -101,12 +102,12 @@ export function saveJob(deps: Deps, actor: User, componentId: string, environmen
 
 function requireJob(deps: Deps, actor: User, id: string) {
   const job = deps.store.job(id);
-  if (!job) throw new DomainError('not_found', 'La tarea no existe.');
+  if (!job) throw new DomainError('not_found', 'The job does not exist.');
   const { app } = requireComponent(deps, actor, job.componentId, 'deployer');
   return { job, app };
 }
 
-/** Las copias ya subidas se quedan en el almacenamiento. */
+/** Copies already uploaded stay in storage. */
 export function deleteJob(deps: Deps, actor: User, id: string) {
   requireRole(actor, 'admin');
   const { job } = requireJob(deps, actor, id);
@@ -118,7 +119,7 @@ export function runNow(deps: Deps, actor: User, id: string, confirm?: string) {
   const { job, app } = requireJob(deps, actor, id);
   requireRole(actor, requireEnvironment(deps, job.environment).deployRole);
   confirmAction(deps, app.id, job.environment, confirm);
-  if (deps.store.jobRuns(id, 1)[0]?.status === 'running') throw new DomainError('conflict', 'La tarea ya se está ejecutando.');
+  if (deps.store.jobRuns(id, 1)[0]?.status === 'running') throw new DomainError('conflict', 'The job is already running.');
   deps.store.audit(deps.now().toISOString(), actor.id, 'job.run', job.name);
   return { done: execute(deps, job) };
 }
@@ -126,7 +127,7 @@ export function runNow(deps: Deps, actor: User, id: string, confirm?: string) {
 export const objectUrl = (s3: { url: string; app: string }, path: string) =>
   `${s3.url.replace(/\/+$/, '')}/v1/apps/${encodeURIComponent(s3.app)}/objects/${path.split('/').map(encodeURIComponent).join('/')}`;
 
-/** Imagen, variables y red del servicio desplegado, para correr algo a su lado. */
+/** Image, variables and network of the deployed service, to run something next to it. */
 function sidecar(deps: Deps, job: Job) {
   const appId = deps.store.component(job.componentId)!.appId;
   const service = deps.store.deployments(appId, job.environment, 20)
@@ -137,22 +138,22 @@ function sidecar(deps: Deps, job: Job) {
   };
 }
 
-const NOT_DEPLOYED = 'El componente no tiene un despliegue correcto en este entorno.';
+const NOT_DEPLOYED = 'The component has no successful deployment in this environment.';
 
-/** Sustituye los datos actuales por los de una copia. Siempre pide confirmación escrita. */
+/** Replaces the current data with that of a copy. It always asks for a typed confirmation. */
 export function restoreRun(deps: Deps, actor: User, jobId: string, runId: string, confirm?: string) {
   requireRole(actor, 'admin');
   const { job, app } = requireJob(deps, actor, jobId);
   const phrase = `${deps.store.project(app.projectId)!.slug}/${app.slug}`;
-  if (confirm !== phrase) throw new DomainError('confirmation_required', `Escribe ${phrase} para confirmar.`);
+  if (confirm !== phrase) throw new DomainError('confirmation_required', 'Type {phrase} to confirm.', { phrase });
   const source = deps.store.jobRuns(jobId, 100).find((r) => r.id === runId);
-  if (job.task.type !== 'backup' || !source?.objectPath || source.deletedAt) throw new DomainError('not_found', 'Esa copia ya no existe.');
+  if (job.task.type !== 'backup' || !source?.objectPath || source.deletedAt) throw new DomainError('not_found', 'That copy no longer exists.');
   const { preset, s3, restoreCommand } = job.task;
   const command = preset === 'custom' ? restoreCommand : PRESETS[preset].restore;
   if (!command) {
-    throw new DomainError('invalid_config', preset === 'redis' ? 'Redis no se puede restaurar desde el panel.' : 'Define el comando de restauración en la tarea.');
+    throw new DomainError('invalid_config', preset === 'redis' ? msg('Redis cannot be restored from the panel.') : msg('Set the restore command in the job.'));
   }
-  if (running.has(jobId)) throw new DomainError('conflict', 'La tarea se está ejecutando.');
+  if (running.has(jobId)) throw new DomainError('conflict', 'The job is running.');
   deps.store.audit(deps.now().toISOString(), actor.id, 'backup.restore', `${job.name}:${source.objectPath}`);
   const path = source.objectPath;
   return {
@@ -160,7 +161,7 @@ export function restoreRun(deps: Deps, actor: User, jobId: string, runId: string
       const target = sidecar(deps, job);
       if (!target) return { ok: false, log: NOT_DEPLOYED };
       const result = await deps.runner.restore({ ...target.base, command, download: { url: objectUrl(s3, path), token: s3.token } });
-      return { ok: result.ok, log: `Restauración de ${path}\n${result.log}` };
+      return { ok: result.ok, log: `Restore of ${path}\n${result.log}` };
     }),
   };
 }
@@ -193,7 +194,7 @@ function expiryOf(retention: Retention, now: Date) {
 }
 
 const running = new Set<string>();
-/** De una en una: un volcado puede pesar en CPU y disco. */
+/** One at a time: a dump can be heavy on CPU and disk. */
 let queue: Promise<unknown> = Promise.resolve();
 
 function execute(deps: Deps, job: Job, work: (run: JobRun) => Promise<Outcome> = (run) => perform(deps, job, run)): Promise<unknown> {
@@ -214,21 +215,21 @@ function execute(deps: Deps, job: Job, work: (run: JobRun) => Promise<Outcome> =
   }).catch((error) => console.error(error)));
 }
 
-/** Borra del almacenamiento las copias vencidas. */
+/** Deletes expired copies from storage. */
 async function expire(deps: Deps) {
   const { store, runner, now } = deps;
   for (const run of store.expiredRuns(now().toISOString())) {
     const job = store.job(run.jobId);
     if (job?.task.type !== 'backup' || !run.objectPath) continue;
-    // Con retención por duración se conserva siempre la última copia buena.
+    // With retention by duration the last good copy is always kept.
     if (job.task.retention.kind === 'for' && store.jobRuns(job.id, 100).find((r) => r.status === 'succeeded' && r.objectPath && !r.deletedAt)?.id === run.id) continue;
     const result = await runner.removeObject(objectUrl(job.task.s3, run.objectPath), job.task.s3.token);
     if (result.ok) store.saveJobRun({ ...run, deletedAt: now().toISOString() });
-    else console.error(`No se pudo borrar ${run.objectPath}: ${result.log}`);
+    else console.error(`Could not delete ${run.objectPath}: ${result.log}`);
   }
 }
 
-/** Lanza lo que toca y limpia lo vencido. Lo llama el servidor cada medio minuto. */
+/** Starts what is due and cleans up what expired. The server calls it every half minute. */
 export async function tick(deps: Deps) {
   const { store, now } = deps;
   const at = now();

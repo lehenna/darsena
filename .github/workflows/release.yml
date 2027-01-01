@@ -1,8 +1,8 @@
 name: Release
 
-# Para publicar: cambia el número de VERSION y haz push a main.
-# Pasa las pruebas, sube la imagen a ghcr.io/lehenna/darsena y crea el tag y la
-# release vX.Y.Z. Si esa versión ya está publicada, solo pasa las pruebas.
+# To publish: change the number in VERSION and push to main.
+# It runs the tests, pushes the image to ghcr.io/lehenna/darsena and creates the tag
+# and the vX.Y.Z release. If that version is already published, it only runs the tests.
 on:
   push:
     branches: [main]
@@ -28,15 +28,15 @@ jobs:
         run: |
           VERSION=$(cat VERSION)
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::Versión no válida: $VERSION (ejemplo: 1.2.0)"
+            echo "::error file=VERSION::Invalid version: $VERSION (example: 1.2.0)"
             exit 1
           fi
           PUBLISH=true
           if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             PUBLISH=false
-            echo "::notice::v$VERSION ya está publicada. Para publicar otra, cambia VERSION."
+            echo "::notice::v$VERSION is already published. To publish another, change VERSION."
           elif TAGGED=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" -q .sha 2>/dev/null) && [ "$TAGGED" != "$GITHUB_SHA" ]; then
-            echo "::error::El tag v$VERSION ya existe en otro commit. Usa una versión nueva."
+            echo "::error::The tag v$VERSION already exists on another commit. Use a new version."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -74,7 +74,7 @@ jobs:
             ghcr.io/lehenna/darsena:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Tag y release
+      - name: Tag and release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

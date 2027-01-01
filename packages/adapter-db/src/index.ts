@@ -61,7 +61,7 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
     ...catalogStore(db, box),
     transaction,
     close: () => db.close(),
-    // Copia consistente aunque haya escrituras en curso.
+    // A consistent copy even while writes are in progress.
     snapshot: (to) => run('VACUUM INTO ?', to),
     auditLog: (limit) => db.prepare('SELECT a.*, u.login FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ?').all(limit)
       .map((r) => ({ at: String(r.at), login: r.login === null ? undefined : String(r.login), action: String(r.action), target: String(r.target) })),

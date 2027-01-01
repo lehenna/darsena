@@ -1,23 +1,23 @@
-import { DomainError, type BlobgateGateway } from '@deploy/core';
+import { DomainError, msg, type BlobgateGateway } from '@deploy/core';
 
-/** La API de gestión de Blobgate, con el token que dio su administrador. */
+/** Blobgate's management API, with the token its administrator gave. */
 export const blobgateGateway = (timeoutMs = 10_000): BlobgateGateway => ({
   async call<T>(access: { url: string; token: string }, method: string, path: string, body?: object) {
     const response = await fetch(`${access.url.replace(/\/+$/, '')}/api${path}`, {
       method,
       headers: { authorization: `Bearer ${access.token}`, ...(body && { 'content-type': 'application/json' }) },
       body: body && JSON.stringify(body),
-      // Un redireccionamiento se llevaría el token a otro sitio.
+      // A redirect would take the token somewhere else.
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     }).catch(() => {
-      throw new DomainError('blobgate_error', 'Blobgate no responde en esa dirección.');
+      throw new DomainError('blobgate_error', 'Blobgate does not answer at that address.');
     });
     const text = await response.text();
     const data = text ? (JSON.parse(text.startsWith('{') || text.startsWith('[') ? text : 'null') as unknown) : undefined;
     if (!response.ok) {
-      const reason = (data as { error?: string } | null)?.error ?? `respondió ${response.status}`;
-      throw new DomainError('blobgate_error', `Blobgate: ${reason}`);
+      const reason = (data as { error?: string } | null)?.error ?? msg('it answered {status}', { status: response.status });
+      throw new DomainError('blobgate_error', 'Blobgate: {reason}', { reason });
     }
     return data as T;
   },

@@ -14,7 +14,7 @@ import {
 type Api = Hono<{ Variables: { user: User } }>;
 type Body = <T extends z.ZodType>(c: Context, schema: T) => Promise<z.output<T>>;
 
-/** Todo lo que va detrás de la autenticación salvo sesión y miembros. */
+/** Everything behind authentication except the session and members. */
 export function catalogRoutes(api: Api, deps: Deps, body: Body) {
   const environment = (value: string) => environmentSlugSchema.parse(value);
 

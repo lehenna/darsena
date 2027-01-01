@@ -11,7 +11,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const production = env.NODE_ENV === 'production';
   const need = (name: string) => {
     const value = env[name];
-    if (!value) throw new Error(`Falta la variable de entorno ${name}.`);
+    if (!value) throw new Error(`Missing environment variable ${name}.`);
     return value;
   };
 
@@ -19,11 +19,11 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const family = isIP(bind) === 6 ? 'ipv6' : 'ipv4';
   const loopback = bind === '127.0.0.1' || bind === '::1';
   if (!isIP(bind) || !(tailnet.check(bind, family) || (!production && loopback))) {
-    throw new Error(`BIND_ADDR=${bind} no es una IP de Tailscale.`);
+    throw new Error(`BIND_ADDR=${bind} is not a Tailscale IP.`);
   }
   const port = Number(env.PORT ?? 38472);
   if (!Number.isInteger(port) || port < 1024 || FORBIDDEN_PORTS.includes(port)) {
-    throw new Error(`PORT=${env.PORT} no está permitido: usa un puerto poco común.`);
+    throw new Error(`PORT=${env.PORT} is not allowed: use an uncommon port.`);
   }
 
   const publicUrl = new URL(env.PUBLIC_URL ?? `http://${family === 'ipv6' ? `[${bind}]` : bind}:${port}`).origin;
@@ -44,7 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     dockerCli: !production && env.DOCKER_CLI ? { command: process.execPath, prefix: [env.DOCKER_CLI] } : { command: 'docker', prefix: [] },
     helperImage: env.HELPER_IMAGE ?? 'curlimages/curl:8.11.1',
     registryUrl: !production && env.REGISTRY_URL ? env.REGISTRY_URL : undefined,
-    // Otro GitHub solo en desarrollo, para el simulador local.
+    // Another GitHub only in development, for the local simulator.
     github: production ? GITHUB : { web: env.GITHUB_WEB_URL ?? GITHUB.web, api: env.GITHUB_API_URL ?? GITHUB.api },
   };
 }

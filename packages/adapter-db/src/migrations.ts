@@ -1,4 +1,4 @@
-/** Desde la primera publicación solo se añaden entradas al final. */
+/** Since the first release, entries are only added at the end. */
 export const migrations: string[] = [
   `
   CREATE TABLE instance (id INTEGER PRIMARY KEY CHECK (id = 1), initialized_at TEXT NOT NULL);
@@ -37,7 +37,7 @@ export const migrations: string[] = [
     requires_confirm INTEGER NOT NULL,
     deploy_role TEXT NOT NULL CHECK (deploy_role IN ('deployer','admin'))
   );
-  INSERT INTO environments VALUES ('env-quality', 'quality', 'Quality', 0, 'deployer'), ('env-prod', 'prod', 'Producción', 1, 'deployer');
+  INSERT INTO environments VALUES ('env-quality', 'quality', 'Quality', 0, 'deployer'), ('env-prod', 'prod', 'Production', 1, 'deployer');
   CREATE TABLE domains (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, environments TEXT NOT NULL, tls TEXT NOT NULL CHECK (tls IN ('http','dns')));
 
   CREATE TABLE projects (id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL);

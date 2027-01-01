@@ -1,4 +1,4 @@
-// GitHub de mentira para desarrollo local. La cuenta que "inicia sesión" es FAKE_LOGIN.
+// Fake GitHub for local development. The account that "signs in" is FAKE_LOGIN.
 import { createServer } from 'node:http';
 
 const port = Number(process.env.FAKE_PORT ?? 38999);
@@ -12,7 +12,7 @@ createServer((req, res) => {
   if (url.pathname === '/app/installations') return json([{ id: 1 }]);
   if (url.pathname === '/app/installations/1/access_tokens') return json({ token: 'local-installation' });
   if (url.pathname === '/installation/repositories') {
-    return json({ repositories: ['acme/landing', 'acme/ui', 'acme/torneos'].map((full_name) => ({ full_name, private: true })) });
+    return json({ repositories: ['acme/landing', 'acme/ui', 'acme/tournaments'].map((full_name) => ({ full_name, private: true })) });
   }
   if (url.pathname.endsWith('/installation')) return json({ id: 1 });
   if (url.pathname.endsWith('/releases')) {
@@ -28,10 +28,10 @@ createServer((req, res) => {
     return res.writeHead(302, { location: back.href }).end();
   }
   if (url.pathname === '/login/oauth/access_token') return json({ access_token: 'local-token' });
-  if (url.pathname === '/user') return json({ id: idOf(login), login, name: 'Persona de Prueba', type: 'User' });
+  if (url.pathname === '/user') return json({ id: idOf(login), login, name: 'Test Person', type: 'User' });
   if (url.pathname.startsWith('/users/')) {
     const name = decodeURIComponent(url.pathname.slice(7));
     return json({ id: idOf(name), login: name, type: 'User' });
   }
   res.writeHead(404).end('{}');
-}).listen(port, '127.0.0.1', () => console.log(`GitHub falso en http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Fake GitHub at http://127.0.0.1:${port}`));

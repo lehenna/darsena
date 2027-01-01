@@ -1,5 +1,5 @@
 import type { Project, RepoHints, Repo } from '@deploy/contracts';
-import { Button, Cards, CardButton, Form, Loading, Modal, Muted, Notice, SelectField, TextField } from '@deploy/ui';
+import { Button, Cards, CardButton, Form, formatList, Loading, Modal, Muted, Notice, SelectField, t, TextField } from '@deploy/ui';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { componentFrom, ComponentFields } from './ComponentFields.tsx';
@@ -22,16 +22,16 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
 
   if (repos.error) return <Notice tone="danger">{repos.error}</Notice>;
   if (!repos.data) return <Loading />;
-  if (!repos.data.length) return <Muted>La GitHub App no está instalada en ningún repositorio.</Muted>;
+  if (!repos.data.length) return <Muted>{t('The GitHub App is not installed on any repository.')}</Muted>;
   return (
     <>
       {failure && <Notice tone="danger">{failure}</Notice>}
-      <SelectField name="repo" label="Repositorio" options={repos.data.map((r) => ({ value: r.fullName, label: r.fullName }))} defaultValue={selected} onChange={setRepo} />
-      {!hints ? <Muted>Leyendo el repositorio…</Muted> : (
+      <SelectField name="repo" label={t('Repository')} options={repos.data.map((r) => ({ value: r.fullName, label: r.fullName }))} defaultValue={selected} onChange={setRepo} />
+      {!hints ? <Muted>{t('Reading the repository…')}</Muted> : (
         <>
           <Notice tone={hints.dockerfile ? 'success' : 'warning'}>
-            {hints.dockerfile ? `Tiene Dockerfile${hints.port ? ` y escucha en el puerto ${hints.port}` : ''}.` : 'No encontré un Dockerfile en la raíz.'}
-            {hints.databases.length > 0 && ` Usa ${hints.databases.map((d) => KIND_LABEL[d]).join(' y ')}: después añádelas o conecta unas que ya tengas.`}
+            {dockerfileText(hints)}
+            {hints.databases.length > 0 && ` ${t('It uses {kinds}: add them later or connect ones you already have.', { kinds: formatList(hints.databases.map((d) => t(KIND_LABEL[d]!))) })}`}
           </Notice>
           <Form key={`${selected}:${hints.port}`} onSubmit={async (values) => {
             setFailure(undefined);
@@ -42,9 +42,9 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
               setFailure((e as Error).message);
             }
           }}>
-            <TextField name="slug" label="Nombre de la app" hint="Minúsculas y guiones" defaultValue={selected!.split('/')[1]!.toLowerCase().slice(0, 20)} required />
+            <TextField name="slug" label={t('App name')} hint={t('Lowercase and hyphens')} defaultValue={selected!.split('/')[1]!.toLowerCase().slice(0, 20)} required />
             <ComponentFields port={hints.port} image={`ghcr.io/${selected!.toLowerCase()}`} />
-            <div><Button intent="primary" submit>Crear app</Button></div>
+            <div><Button intent="primary" submit>{t('Create app')}</Button></div>
           </Form>
         </>
       )}
@@ -52,7 +52,12 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
   );
 }
 
-/** Un solo sitio para añadir cualquier cosa: dónde y qué. */
+function dockerfileText({ dockerfile, port }: RepoHints) {
+  if (!dockerfile) return t('I found no Dockerfile at the root.');
+  return port ? t('It has a Dockerfile and listens on port {port}.', { port }) : t('It has a Dockerfile.');
+}
+
+/** A single place to add anything: where and what. */
 export function Add({ projectId, onClose, onCreated }: { projectId?: string; onClose: () => void; onCreated: (projectId: string, appId: string) => void }) {
   const projects = useLoad<Project[]>('/projects');
   const [project, setProject] = useState(projectId);
@@ -73,29 +78,29 @@ export function Add({ projectId, onClose, onCreated }: { projectId?: string; onC
           setFailure((e as Error).message);
         }
       }}>
-        <Muted>Primero crea un proyecto: agrupa las apps de un mismo producto.</Muted>
-        <TextField name="name" label="Nombre del proyecto" required />
-        <TextField name="slug" label="Identificador" hint="Minúsculas y guiones; no se puede cambiar" required />
-        <div><Button intent="primary" submit>Crear proyecto</Button></div>
+        <Muted>{t('Create a project first: it groups the apps of one product.')}</Muted>
+        <TextField name="name" label={t('Project name')} required />
+        <TextField name="slug" label={t('Identifier')} hint={t('Lowercase and hyphens; it cannot be changed')} required />
+        <div><Button intent="primary" submit>{t('Create project')}</Button></div>
       </Form>
     );
     if (what === 'repo') return <RepoForm projectId={chosen!} onCreated={(app) => onCreated(chosen!, app)} />;
     return (
       <>
         {!projectId && (
-          <SelectField name="project" label="En qué proyecto" defaultValue={chosen} onChange={setProject}
+          <SelectField name="project" label={t('In which project')} defaultValue={chosen} onChange={setProject}
             options={projects.data.map((p) => ({ value: p.id, label: p.name }))} />
         )}
         <Cards>
-          <CardButton title="Desde un repositorio" detail="Tu código de GitHub: web, API, bot…" onClick={() => setWhat('repo')} />
-          <CardButton title="Base de datos o servicio" detail="PostgreSQL, Redis, MongoDB, Blobgate…" onClick={() => setWhat('service')} />
+          <CardButton title={t('From a repository')} detail={t('Your GitHub code: web, API, bot…')} onClick={() => setWhat('repo')} />
+          <CardButton title={t('Database or service')} detail="PostgreSQL, Redis, MongoDB, Blobgate…" onClick={() => setWhat('service')} />
         </Cards>
       </>
     );
   };
 
   return (
-    <Modal title="Añadir" onClose={onClose}>
+    <Modal title={t('Add')} onClose={onClose}>
       {failure && <Notice tone="danger">{failure}</Notice>}
       {content()}
     </Modal>

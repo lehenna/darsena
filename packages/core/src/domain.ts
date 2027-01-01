@@ -1,3 +1,5 @@
+import { msg, render, type Message, type Param } from './message.ts';
+
 export const ROLES = ['viewer', 'deployer', 'admin', 'super_admin'] as const;
 export type Role = (typeof ROLES)[number];
 export const atLeast = (role: Role, minimum: Role) => ROLES.indexOf(role) >= ROLES.indexOf(minimum);
@@ -34,30 +36,30 @@ export interface GitHubIdentity {
   avatarUrl?: string;
 }
 
-/** Identificador de un entorno; los entornos se crean en el panel. */
+/** An environment's identifier; environments are created in the panel. */
 export type Environment = string;
 export interface EnvironmentDef {
   id: string;
   slug: string;
   name: string;
-  /** Exige escribir "proyecto/app" antes de desplegar, reiniciar o borrar. */
+  /** Requires typing "project/app" before deploying, restarting or deleting. */
   requiresConfirm: boolean;
-  /** Rol mínimo para desplegar, reiniciar o ejecutar tareas. */
+  /** Minimum role to deploy, restart or run jobs. */
   deployRole: 'deployer' | 'admin';
-  /** Solo se despliega un commit con todas sus comprobaciones de GitHub en verde. */
+  /** Only a commit with every GitHub check passing is deployed. */
   requireChecks: boolean;
 }
 
-/** read: ver; deploy: además, desplegar y ejecutar; full: lo que pueda su dueño. */
+/** read: look; deploy: also deploy and run; full: whatever its owner can do. */
 export type ApiScope = 'read' | 'deploy' | 'full';
 export interface ApiToken { id: string; userId: string; name: string; scope: ApiScope; createdAt: string; expiresAt?: string; lastUsedAt?: string }
 
-/** Cómo administra el panel un Blobgate: su dirección y un token de gestión. */
+/** How the panel administers a Blobgate: its address and a management token. */
 export interface BlobgateAccess { url: string; token: string }
 
 export interface Project { id: string; slug: string; name: string }
 export interface App { id: string; projectId: string; slug: string; repo: string }
-/** release: imagen publicada por cada release. build: la construye el panel. fixed: etiqueta fija (bases de datos). */
+/** release: image published by each release. build: built by the panel. fixed: fixed tag (databases). */
 export type Source = 'release' | 'build' | 'fixed';
 export type UpdateOrder = 'start-first' | 'stop-first';
 export interface Component {
@@ -72,32 +74,32 @@ export interface Component {
   dockerfile: string;
   context: string;
   updateOrder: UpdateOrder;
-  /** Ruta persistente dentro del contenedor; el panel nunca borra ese volumen. */
+  /** Persistent path inside the container; the panel never deletes that volume. */
   volumePath?: string;
-  /** Sustituye el comando de la imagen, p. ej. "bun run dist/main.js". */
+  /** Replaces the image's command, e.g. "bun run dist/main.js". */
   command?: string;
   healthcheck?: Healthcheck;
-  /** Segundos de margen para apagarse. */
+  /** Seconds it gets to shut down. */
   stopGraceSeconds?: number;
-  /** Entra en proxy_net aunque no tenga dominio, p. ej. para hablar con Blobgate. */
+  /** Joins proxy_net even without a domain, e.g. to talk to Blobgate. */
   sharedNetwork?: boolean;
-  /** Archivos de configuración montados como Docker config. */
+  /** Configuration files mounted as Docker configs. */
   files?: ConfigFile[];
 }
 export interface Healthcheck { command: string; intervalSeconds: number; startSeconds: number }
 export interface ConfigFile { path: string; content: string }
 export interface ComponentConfig {
   domain?: string;
-  /** Otros nombres que sirven lo mismo, p. ej. www. */
+  /** Other names that serve the same, e.g. www. */
   aliases: string[];
-  /** Volumen de Docker que ya existe y que se reutiliza con sus datos. */
+  /** Existing Docker volume, reused with its data. */
   volumeName?: string;
   replicas: number;
   revision: number;
   tailnetOnly: boolean;
-  /** Servidor elegido; sin elegir, Swarm decide. */
+  /** Chosen server; when unset, Swarm decides. */
   node?: string;
-  /** Si ese servidor cae, arrancar en otro. No aplica a los que tienen datos. */
+  /** If that server goes down, start on another. Does not apply to those with data. */
   failover: boolean;
 }
 export interface ClusterNode {
@@ -109,26 +111,26 @@ export interface ClusterNode {
   availability: 'active' | 'pause' | 'drain';
   cpus: number;
   memoryBytes: number;
-  /** Donde corre el panel. */
+  /** Where the panel runs. */
   local: boolean;
 }
-/** build: se pasa como --build-arg al construir y no llega al contenedor. */
+/** build: passed as --build-arg when building; it never reaches the container. */
 export interface EnvVar { key: string; value: string; secret: boolean; build: boolean; updatedAt: string }
 export interface Repo { fullName: string; private: boolean }
 
-/** "http": Let's Encrypt por HTTP (dominio público). "custom": certificado y clave que sube el usuario. */
+/** "http": Let's Encrypt over HTTP (public domain). "custom": certificate and key uploaded by the user. */
 export type TlsMode = 'http' | 'custom';
 export interface CertificatePair { certificate: string; privateKey: string }
 export interface CertificateInfo { names: string[]; expiresAt: string }
 export interface Domain { id: string; name: string; environments: Environment[]; tls: TlsMode; custom?: CertificatePair & CertificateInfo }
 
-/** Un comodín cubre un solo nivel: *.a.com vale para x.a.com, no para y.x.a.com. */
+/** A wildcard covers one level: *.a.com matches x.a.com, not y.x.a.com. */
 export const covers = (names: string[], host: string) =>
   names.some((name) => name === host || (name.startsWith('*.') && host.slice(host.indexOf('.') + 1) === name.slice(2)));
 export interface Release { tag: string; name: string; publishedAt: string; prerelease: boolean }
 export interface RegistryAuth { username: string; password: string }
 
-/** Lo que el panel pide al orquestador, sin detalles de Docker ni de Traefik. */
+/** What the panel asks of the orchestrator, without Docker or Traefik details. */
 export interface ServiceSpec {
   name: string;
   componentId: string;
@@ -151,7 +153,7 @@ export interface ServiceSpec {
   volume?: { name: string; path: string; external?: boolean };
   node?: string;
   failover?: boolean;
-  /** Redes de servicios compartidos, además de la del proyecto. */
+  /** Networks of shared services, besides the project's. */
   networks?: { name: string; alias?: string }[];
   labels: Record<string, string>;
 }
@@ -159,7 +161,7 @@ export interface ServiceStatus {
   exists: boolean;
   desired: number;
   running: number;
-  /** Réplicas en marcha que ya son del despliegue consultado. */
+  /** Running replicas that already belong to the deployment asked about. */
   current: number;
   failures: number;
   updateState?: string;
@@ -175,7 +177,7 @@ export interface Deployment {
   services: ServiceSpec[];
   envRevisions: Record<string, number>;
   status: DeploymentStatus;
-  message?: string;
+  message?: Message;
   rollbackOf?: string;
   createdBy: string;
   createdAt: string;
@@ -188,7 +190,7 @@ export const milliseconds = ({ amount, unit }: Duration) => amount * { minutes: 
 
 export type Schedule = ({ kind: 'every' } & Duration) | { kind: 'daily'; time: string };
 export type Retention = { kind: 'forever' } | ({ kind: 'for' } & Duration) | { kind: 'until'; date: string };
-/** Destino en Blobgate. El token solo tiene que valer para esa app. */
+/** Destination in Blobgate. The token only needs to work for that app. */
 export interface S3Target { url: string; app: string; token: string; prefix: string }
 export type BackupPreset = 'postgres' | 'mysql' | 'mariadb' | 'mongodb' | 'redis' | 'custom';
 export type JobTask =
@@ -225,17 +227,21 @@ export type ErrorCode =
 
 export class DomainError extends Error {
   code: ErrorCode;
-  constructor(code: ErrorCode, message: string) {
-    super(message);
+  /** The message with its values apart, so that interfaces can translate it. */
+  detail: Message;
+  constructor(code: ErrorCode, text: string, params?: Record<string, Param>) {
+    const detail = params ? msg(text, params) : msg(text);
+    super(render(detail));
     this.code = code;
+    this.detail = detail;
   }
 }
 
-/** Copia cifrada del propio panel (base de datos y clave maestra). */
+/** Encrypted copy of the panel itself (database and master key). */
 export interface PanelBackup {
   s3: S3Target;
   passphrase: string;
-  /** Hora UTC, HH:MM. */
+  /** UTC time, HH:MM. */
   time: string;
   nextRunAt: string;
   copies: string[];
@@ -243,13 +249,13 @@ export interface PanelBackup {
 }
 export interface AuditEntry { at: string; login?: string; action: string; target: string }
 
-/** Parte una línea de comando respetando comillas. No interpreta variables ni tuberías. */
+/** Splits a command line honoring quotes. It does not interpret variables or pipes. */
 export function splitCommand(line: string): string[] {
   return [...line.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s"']+)/g)]
     .map((m) => m[1]?.replace(/\\(["\\])/g, '$1') ?? m[2] ?? m[3]!);
 }
 
-/** "Este componente usa aquel servicio". Sin cuenta propia usa la principal del servicio. */
+/** "This component uses that service". Without its own account it uses the service's main one. */
 export interface Link {
   id: string;
   componentId: string;

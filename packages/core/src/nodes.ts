@@ -9,15 +9,15 @@ export async function listNodes({ docker }: Deps, actor: User) {
 
 async function requireNode({ docker }: Deps, id: string) {
   const node = (await docker.nodes()).find((n) => n.id === id);
-  if (!node) throw new DomainError('not_found', 'El servidor no existe.');
+  if (!node) throw new DomainError('not_found', 'The server does not exist.');
   return node;
 }
 
-/** Vaciar mueve sus servicios sin datos a otros servidores; los que tienen datos se quedan parados. */
+/** Draining moves its services without data to other servers; those with data stay stopped. */
 export async function setNodeAvailability(deps: Deps, actor: User, id: string, availability: 'active' | 'drain') {
   requireRole(actor, 'super_admin');
   const node = await requireNode(deps, id);
-  if (node.local && availability === 'drain') throw new DomainError('conflict', 'En este servidor corre el panel: no se puede vaciar.');
+  if (node.local && availability === 'drain') throw new DomainError('conflict', 'The panel runs on this server: it cannot be drained.');
   await deps.docker.setAvailability(id, availability);
   deps.store.audit(deps.now().toISOString(), actor.id, `node.${availability}`, node.hostname);
 }
@@ -25,7 +25,7 @@ export async function setNodeAvailability(deps: Deps, actor: User, id: string, a
 export async function removeNode(deps: Deps, actor: User, id: string) {
   requireRole(actor, 'super_admin');
   const node = await requireNode(deps, id);
-  if (node.local || node.ready) throw new DomainError('conflict', 'Solo se puede quitar un servidor que ya no responde.');
+  if (node.local || node.ready) throw new DomainError('conflict', 'Only a server that no longer responds can be removed.');
   await deps.docker.removeNode(id);
   deps.store.audit(deps.now().toISOString(), actor.id, 'node.removed', node.hostname);
 }
@@ -34,12 +34,12 @@ export async function joinCommand(deps: Deps, actor: User) {
   requireRole(actor, 'super_admin');
   const { token, address } = await deps.docker.joinToken();
   deps.store.audit(deps.now().toISOString(), actor.id, 'node.join_token', 'worker');
-  return `docker swarm join --advertise-addr IP_TAILSCALE_DEL_NUEVO --token ${token} ${address}`;
+  return `docker swarm join --advertise-addr NEW_SERVER_TAILSCALE_IP --token ${token} ${address}`;
 }
 
 /**
- * Los servicios sin datos con servidor elegido y conmutación salen de él mientras no responda,
- * y vuelven en cuanto se recupera.
+ * Services without data, with a chosen server and failover, leave it while it does not respond
+ * and come back as soon as it recovers.
  */
 export async function reconcilePlacement(deps: Deps) {
   const { store, docker } = deps;
@@ -60,7 +60,7 @@ export async function reconcilePlacement(deps: Deps) {
   }
 }
 
-/** Limpia las imágenes sin uso de los demás servidores; la de este la hace collectImages. */
+/** Cleans up unused images on the other servers; collectImages takes care of this one. */
 export async function sweepNodes(deps: Deps) {
   const { store, docker } = deps;
   if ((await docker.nodes()).length < 2) return;

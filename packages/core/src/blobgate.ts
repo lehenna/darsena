@@ -1,5 +1,6 @@
 import { requireApp, requireEnvironment, requireRole } from './access.ts';
 import { DomainError, type BlobgateAccess, type Environment, type User } from './domain.ts';
+import { msg } from './message.ts';
 import type { Deps } from './ports.ts';
 
 const settingKey = (appId: string, environment: Environment) => `blobgate:${appId}:${environment}`;
@@ -18,11 +19,11 @@ function requireBlobgate(deps: Deps, actor: User, appId: string, environment: En
   requireRole(actor, 'admin');
   requireEnvironment(deps, environment);
   const app = requireApp(deps, actor, appId);
-  if (app.repo !== 'service:blobgate') throw new DomainError('invalid_config', 'Esta app no es un Blobgate.');
+  if (app.repo !== 'service:blobgate') throw new DomainError('invalid_config', 'This app is not a Blobgate.');
   return app;
 }
 
-/** Comprueba que el token sirve antes de guardarlo. El token no se vuelve a mostrar. */
+/** Checks that the token works before saving it. The token is never shown again. */
 export async function saveBlobgateAccess(deps: Deps, actor: User, appId: string, environment: Environment, access: BlobgateAccess) {
   const app = requireBlobgate(deps, actor, appId, environment);
   await buckets(deps, access);
@@ -54,8 +55,8 @@ const findUser = async (deps: Deps, access: BlobgateAccess, username: string) =>
   (await deps.blobgate.call<BlobgateUser[]>(access, 'GET', '/users')).find((u) => u.username === username && u.apiOnly);
 
 /**
- * Deja en Blobgate el espacio de una app, un usuario sin contraseña con permisos
- * sobre él y un token nuevo. Repetirlo aprovecha lo que ya existe.
+ * Leaves in Blobgate the app's space, a passwordless user with permissions on it
+ * and a new token. Repeating it reuses what already exists.
  */
 export async function provisionSpace(deps: Deps, access: BlobgateAccess, slug: string, bucketId: number | undefined) {
   const call = <T>(method: string, path: string, body?: object) => deps.blobgate.call<T>(access, method, path, body);
@@ -63,7 +64,7 @@ export async function provisionSpace(deps: Deps, access: BlobgateAccess, slug: s
     const available = await buckets(deps, access);
     const bucket = bucketId ?? (available.length === 1 ? available[0]!.id : undefined);
     if (bucket === undefined) {
-      throw new DomainError('value_required', available.length ? 'Elige en qué bucket guardar los archivos.' : 'Primero añade un bucket en ese Blobgate.');
+      throw new DomainError('value_required', available.length ? msg('Choose which bucket to store the files in.') : msg('Add a bucket in that Blobgate first.'));
     }
     await call('POST', '/apps', { slug, name: slug, bucketId: bucket });
   }
@@ -72,7 +73,7 @@ export async function provisionSpace(deps: Deps, access: BlobgateAccess, slug: s
   return (await call<{ token: string }>('POST', `/users/${userId}/tokens`, { name: 'darsena' })).token;
 }
 
-/** Quita el usuario y con él sus tokens. El espacio y sus archivos se quedan. */
+/** Removes the user and with it its tokens. The space and its files stay. */
 export async function removeSpaceUser(deps: Deps, access: BlobgateAccess, username: string) {
   const user = await findUser(deps, access, username);
   if (user) await deps.blobgate.call(access, 'DELETE', `/users/${user.id}`);

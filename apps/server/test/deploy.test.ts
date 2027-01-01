@@ -36,9 +36,9 @@ function setup(over: Partial<NewComponent> = {}) {
     blobgate: infra.blobgate,
     resources: infra.resources,
     certificates: infra.certificates,
-    github: { commitOf: async () => 'abc123', cloneToken: async () => 'clone-secreto' } as unknown as Deps['github'],
+    github: { commitOf: async () => 'abc123', cloneToken: async () => 'clone-secret' } as unknown as Deps['github'],
   };
-  deps.store.saveInstallation({ org: 'o', appId: 1, clientId: 'c', clientSecret: 's', privateKey: pem, registryUser: 'u', registryToken: 'ghcr-secreto' });
+  deps.store.saveInstallation({ org: 'o', appId: 1, clientId: 'c', clientSecret: 's', privateKey: pem, registryUser: 'u', registryToken: 'ghcr-secret' });
   const admin: User = { id: 'u', githubId: 1, login: 'ana', role: 'admin', active: true, createdAt: '' };
   deps.store.insertUser(admin);
   const project = createProject(deps, admin, { slug: 'osu', name: 'osu' });
@@ -50,49 +50,49 @@ function setup(over: Partial<NewComponent> = {}) {
   return { deps, infra, admin, app, component: made, env, advance };
 }
 
-test('despliega por digest, marca pendientes y vuelve atrás con las variables de entonces', async () => {
+test('deploys by digest, flags pending changes and rolls back with the variables of that time', async () => {
   const { deps, infra, admin, app, component, env } = setup();
-  env('uno', 0);
-  const zone = saveDomain(deps, admin, { name: 'example.com', environments: ['quality'], tls: 'custom', certificate: 'CERT', privateKey: 'CLAVE' });
-  assert.throws(() => updateConfig(deps, admin, component.id, 'prod', { domain: 'a.example.com', replicas: 1, tailnetOnly: false }), /habilitado para prod/);
+  env('value-one', 0);
+  const zone = saveDomain(deps, admin, { name: 'example.com', environments: ['quality'], tls: 'custom', certificate: 'CERT', privateKey: 'PRIVATE-BYTES' });
+  assert.throws(() => updateConfig(deps, admin, component.id, 'prod', { domain: 'a.example.com', replicas: 1, tailnetOnly: false }), /enabled for prod/);
   updateConfig(deps, admin, component.id, 'quality', { domain: 'a.example.com', replicas: 2, tailnetOnly: true });
   const first = await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
   const spec = infra.services.get('osu_web_api_quality')!;
   assert.equal(spec.image, 'ghcr.io/o/api:sha-abc123@sha256:sha-abc123');
-  assert.equal(spec.env.K, 'uno');
+  assert.equal(spec.env.K, 'value-one');
   assert.deepEqual(spec.certificate, { mode: 'custom', base: 'example.com' });
-  assert.throws(() => deleteDomain(deps, admin, zone.id), /en uso/);
+  assert.throws(() => deleteDomain(deps, admin, zone.id), /is in use/);
 
   let state = await environmentState(deps, admin, app.id, 'quality');
   assert.equal(state.deployments[0]!.status, 'succeeded');
   assert.equal(state.components[0]!.pending, false);
-  assert.ok(!JSON.stringify(state).includes('uno'), 'el historial no expone variables');
+  assert.ok(!JSON.stringify(state).includes('value-one'), 'the history does not expose variables');
 
-  env('dos', 1);
+  env('value-two', 1);
   state = await environmentState(deps, admin, app.id, 'quality');
   assert.equal(state.components[0]!.pending, true);
   await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v2' });
-  assert.equal(infra.services.get(spec.name)!.env.K, 'dos');
+  assert.equal(infra.services.get(spec.name)!.env.K, 'value-two');
   await environmentState(deps, admin, app.id, 'quality');
 
   const back = await rollback(deps, admin, first.id);
   assert.equal(deps.store.deployment(back.id)!.rollbackOf, first.id);
-  assert.equal(infra.services.get(spec.name)!.env.K, 'uno');
+  assert.equal(infra.services.get(spec.name)!.env.K, 'value-one');
 });
 
-test('los entornos protegidos piden confirmación, no hay dos despliegues a la vez y los fallos se reflejan', async () => {
+test('protected environments ask for confirmation, deployments do not overlap and failures show', async () => {
   const { deps, infra, admin, app, advance } = setup();
   await assert.rejects(deploy(deps, admin, app.id, 'prod', { releaseTag: 'v1' }), /osu\/web/);
-  await assert.rejects(deploy(deps, { ...admin, role: 'viewer' }, app.id, 'quality', { releaseTag: 'v1' }), /no existe|rol/);
+  await assert.rejects(deploy(deps, { ...admin, role: 'viewer' }, app.id, 'quality', { releaseTag: 'v1' }), /does not exist|role/);
 
   infra.state.healthy = false;
   await deploy(deps, admin, app.id, 'prod', { releaseTag: 'v1', confirm: 'osu/web' });
-  await assert.rejects(deploy(deps, admin, app.id, 'prod', { releaseTag: 'v2', confirm: 'osu/web' }), /en curso/);
+  await assert.rejects(deploy(deps, admin, app.id, 'prod', { releaseTag: 'v2', confirm: 'osu/web' }), /in progress/);
   advance(11 * 60_000);
   assert.equal((await environmentState(deps, admin, app.id, 'prod')).deployments[0]!.status, 'failed');
 });
 
-test('el panel construye una vez por entorno y variables, sin filtrar tokens al registro', async () => {
+test('the panel builds once per environment and variables, without leaking tokens to the log', async () => {
   const { deps, infra, admin, app, env } = setup({ source: 'build' });
   env('https://api.quality', 0, true);
   const first = await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
@@ -102,21 +102,21 @@ test('el panel construye una vez por entorno y variables, sin filtrar tokens al 
   assert.deepEqual(infra.builds[0]!.args, { K: 'https://api.quality' });
   const spec = infra.services.get('osu_web_api_quality')!;
   assert.match(spec.image, /:v1-quality-[a-z0-9]{10}@sha256:/);
-  assert.equal(spec.env.K, undefined, 'las de build no llegan al contenedor');
+  assert.equal(spec.env.K, undefined, 'build variables do not reach the container');
   const log = deps.store.deploymentLog(first.id);
-  assert.ok(log.includes('***') && !log.includes('secreto'));
+  assert.ok(log.includes('***') && !log.includes('-secret'));
 
   await environmentState(deps, admin, app.id, 'quality');
   await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
-  assert.equal(infra.builds.length, 1, 'la imagen ya publicada se reutiliza');
-  assert.throws(() => env('x', 1, true) && patchEnv(deps, admin, deps.store.components(app.id)[0]!.id, 'quality', { revision: 2, set: [{ key: 'S', value: 'v', secret: true, build: true }], remove: [] }), /secreta/);
+  assert.equal(infra.builds.length, 1, 'the published image is reused');
+  assert.throws(() => env('x', 1, true) && patchEnv(deps, admin, deps.store.components(app.id)[0]!.id, 'quality', { revision: 2, set: [{ key: 'S', value: 'v', secret: true, build: true }], remove: [] }), /secret/);
 });
 
-test('una base de datos con volumen se respalda y las copias vencen', async () => {
+test('a database with a volume is backed up and the copies expire', async () => {
   const { deps, infra, admin, app, component: db, advance } = setup({
     image: 'postgres', source: 'fixed', fixedTag: '18-alpine', volumePath: '/var/lib/postgresql', internalPort: undefined,
   });
-  assert.throws(() => updateConfig(deps, admin, db.id, 'quality', { replicas: 2, tailnetOnly: false }), /una sola réplica/);
+  assert.throws(() => updateConfig(deps, admin, db.id, 'quality', { replicas: 2, tailnetOnly: false }), /single replica/);
   await deploy(deps, admin, app.id, 'quality', {});
   const spec = infra.services.get('osu_web_api_quality')!;
   assert.equal(spec.updateOrder, 'stop-first');
@@ -124,11 +124,11 @@ test('una base de datos con volumen se respalda y las copias vencen', async () =
   await environmentState(deps, admin, app.id, 'quality');
 
   saveJob(deps, admin, db.id, 'quality', {
-    name: 'diario', enabled: true, schedule: { kind: 'every', amount: 1, unit: 'hours' },
-    task: { type: 'backup', preset: 'postgres', s3: { url: 'http://blobgate:2563', app: 'bk', token: 'tok-secreto', prefix: 'db' }, retention: { kind: 'for', amount: 90, unit: 'minutes' } },
+    name: 'daily', enabled: true, schedule: { kind: 'every', amount: 1, unit: 'hours' },
+    task: { type: 'backup', preset: 'postgres', s3: { url: 'http://blobgate:2563', app: 'bk', token: 'tok-secret', prefix: 'db' }, retention: { kind: 'for', amount: 90, unit: 'minutes' } },
   });
   const list = () => listJobs(deps, admin, db.id, 'quality')[0]!;
-  assert.ok(!JSON.stringify(list()).includes('tok-secreto'));
+  assert.ok(!JSON.stringify(list()).includes('tok-secret'));
 
   const step = async (ms: number) => {
     advance(ms);
@@ -137,30 +137,30 @@ test('una base de datos con volumen se respalda y las copias vencen', async () =
   await step(61 * 60_000);
   assert.equal(list().runs[0]!.status, 'succeeded');
   assert.match(list().runs[0]!.objectPath!, /^db\/osu_web_api_quality\/.*\.tar$/);
-  assert.ok(!list().runs[0]!.log.includes('tok-secreto'));
+  assert.ok(!list().runs[0]!.log.includes('tok-secret'));
   await step(61 * 60_000);
   await step(61 * 60_000);
   const removed = infra.tasks.filter((t) => 'removed' in t);
-  assert.equal(removed.length, 1, 'se borra la vencida y queda la más reciente');
+  assert.equal(removed.length, 1, 'the expired one is deleted and the most recent stays');
   assert.equal(list().runs.filter((r) => !r.deletedAt).length, 2);
 });
 
-test('borra solo imágenes propias sin uso desde hace una hora', async () => {
+test('deletes only its own images unused for an hour', async () => {
   const { deps, infra, admin, app, advance } = setup();
   await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
   infra.state.images = [
-    { id: 'viva', repository: 'ghcr.io/o/api', refs: ['ghcr.io/o/api@sha256:sha-abc123'] },
-    { id: 'vieja', repository: 'ghcr.io/o/api', refs: ['ghcr.io/o/api@sha256:otra'] },
-    { id: 'ajena', repository: 'ghcr.io/lehenna/blobgate', refs: ['ghcr.io/lehenna/blobgate:0.2.0'] },
+    { id: 'live', repository: 'ghcr.io/o/api', refs: ['ghcr.io/o/api@sha256:sha-abc123'] },
+    { id: 'stale', repository: 'ghcr.io/o/api', refs: ['ghcr.io/o/api@sha256:other'] },
+    { id: 'foreign', repository: 'ghcr.io/lehenna/blobgate', refs: ['ghcr.io/lehenna/blobgate:0.2.0'] },
   ];
   const since = new Map<string, number>();
   assert.deepEqual(await collectImages(deps, since), []);
   advance(61 * 60_000);
   await collectImages(deps, since);
-  assert.deepEqual(infra.state.removed, ['vieja']);
+  assert.deepEqual(infra.state.removed, ['stale']);
 });
 
-test('lo que se pide a Docker: Traefik, red pública, volumen y tramas de logs', () => {
+test('what is asked of Docker: Traefik, public network, volume and log frames', () => {
   const base = { name: 'p_a_c_prod', componentId: 'c', component: 'c', image: 'i', replicas: 1, env: {}, network: { name: 'p_prod', alias: 'a-c' }, updateOrder: 'stop-first' as const, labels: {} };
   const labels = (over: object) => serviceBody({ ...base, tailnetOnly: false, ...over }).Labels as Record<string, string>;
   const open = labels({ domain: 'x.dev', port: 80 });
@@ -179,19 +179,19 @@ test('lo que se pide a Docker: Traefik, red pública, volumen y tramas de logs',
   assert.equal(demux(frame), 'hey');
 });
 
-test('reproduce un servicio real: comando, healthcheck, archivos, alias, www y volumen existente', async () => {
+test('reproduces a real service: command, healthcheck, files, aliases, www and existing volume', async () => {
   const { deps, infra, admin, app, component } = setup({
     source: 'fixed', fixedTag: '16', image: 'postgres', volumePath: '/var/lib/postgresql/data', command: 'bun run "a b.js"',
     healthcheck: { command: 'pg_isready', intervalSeconds: 5, startSeconds: 60 }, stopGraceSeconds: 60, sharedNetwork: true,
     files: [{ path: '/etc/app.conf', content: 'x=1' }],
   });
-  saveDomain(deps, admin, { name: 'example.com', environments: ['quality'], tls: 'custom', certificate: 'CERT', privateKey: 'CLAVE' });
-  updateConfig(deps, admin, component.id, 'quality', { domain: 'example.com', aliases: ['www.example.com'], volumeName: 'viejo', replicas: 1, tailnetOnly: false });
-  await assert.rejects(deploy(deps, admin, app.id, 'quality', {}), /no existe en uno/);
-  infra.state.volumes.viejo = { exists: true, users: ['otro_postgres'] };
-  // El intento anterior quedó como fallido y no bloquea.
-  await assert.rejects(deploy(deps, admin, app.id, 'quality', {}), /otro_postgres/);
-  infra.state.volumes.viejo = { exists: true, users: [] };
+  saveDomain(deps, admin, { name: 'example.com', environments: ['quality'], tls: 'custom', certificate: 'CERT', privateKey: 'PRIVATE-BYTES' });
+  updateConfig(deps, admin, component.id, 'quality', { domain: 'example.com', aliases: ['www.example.com'], volumeName: 'old', replicas: 1, tailnetOnly: false });
+  await assert.rejects(deploy(deps, admin, app.id, 'quality', {}), /does not exist on one/);
+  infra.state.volumes.old = { exists: true, users: ['other_postgres'] };
+  // The previous attempt was left as failed and does not block.
+  await assert.rejects(deploy(deps, admin, app.id, 'quality', {}), /other_postgres/);
+  infra.state.volumes.old = { exists: true, users: [] };
   await deploy(deps, admin, app.id, 'quality', {});
 
   const spec = infra.services.get('osu_web_api_quality')!;
@@ -200,12 +200,12 @@ test('reproduce un servicio real: comando, healthcheck, archivos, alias, www y v
   assert.deepEqual(container.Args, ['bun', 'run', 'a b.js']);
   assert.equal(container.Healthcheck.Interval, 5_000_000_000);
   assert.equal(container.Configs[0].ConfigID, 'cfg1');
-  assert.equal(container.Mounts[0].Source, 'viejo');
+  assert.equal(container.Mounts[0].Source, 'old');
   assert.deepEqual(body.TaskTemplate.Networks.at(-1), { Target: 'osu_quality', Aliases: ['web-api', 'api'] });
   assert.match((body.Labels as any)['traefik.http.routers.osu_web_api_quality.rule'], /Host\(`example.com`\) \|\| Host\(`www.example.com`\)/);
 });
 
-test('restaurar pide confirmación y no cuenta como copia; el panel se respalda y se recupera', async () => {
+test('restoring asks for confirmation and does not count as a copy; the panel is backed up and recovered', async () => {
   const { deps, infra, admin, app, component } = setup({ source: 'fixed', fixedTag: '16', image: 'postgres', volumePath: '/data' });
   await deploy(deps, admin, app.id, 'quality', {});
   await environmentState(deps, admin, app.id, 'quality');
@@ -221,17 +221,17 @@ test('restaurar pide confirmación y no cuenta como copia; el panel se respalda 
   assert.equal(deps.store.jobRuns(job.id, 1)[0]!.objectPath, undefined);
 
   const owner: User = { ...admin, role: 'super_admin' };
-  savePanelBackup(deps, owner, { url: 'http://blobgate:2563', app: 'panel', prefix: '', token: 'tk', passphrase: 'una frase larga', time: '03:00' });
+  savePanelBackup(deps, owner, { url: 'http://blobgate:2563', app: 'panel', prefix: '', token: 'tk', passphrase: 'one long sentence', time: '03:00' });
   await startPanelBackup(deps, owner).done;
   assert.equal(deps.store.panelBackup()!.copies.length, 1);
-  assert.ok(!JSON.stringify(panelBackupSettings(deps, owner)).match(/tk|frase/));
+  assert.ok(!JSON.stringify(panelBackupSettings(deps, owner)).match(/tk|sentence/));
 
-  const files = unpack(pack({ 'master.key': Buffer.from('clave') }, 'frase'), 'frase');
-  assert.equal(files['master.key']!.toString(), 'clave');
-  assert.throws(() => unpack(pack({}, 'frase'), 'otra'));
+  const files = unpack(pack({ 'master.key': Buffer.from('bytes') }, 'phrase'), 'phrase');
+  assert.equal(files['master.key']!.toString(), 'bytes');
+  assert.throws(() => unpack(pack({}, 'phrase'), 'other'));
 });
 
-test('los entornos que exigen CI rechazan un commit en rojo', async () => {
+test('environments that require CI reject a red commit', async () => {
   const { deps, admin, app } = setup();
   const quality = deps.store.environments().find((e) => e.slug === 'quality')!;
   deps.store.saveEnvironment({ ...quality, requireChecks: true });
@@ -242,12 +242,12 @@ test('los entornos que exigen CI rechazan un commit en rojo', async () => {
   await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
 });
 
-test('el certificado propio se publica en disco, sin exponer la clave, y debe cubrir los nombres', () => {
+test('an own certificate is published to disk, without exposing the key, and must cover the names', () => {
   const { deps, infra, admin, component } = setup();
-  const zone = saveDomain(deps, admin, { name: 'example.com', environments: ['quality'], tls: 'custom', certificate: 'CERT', privateKey: 'CLAVE' });
+  const zone = saveDomain(deps, admin, { name: 'example.com', environments: ['quality'], tls: 'custom', certificate: 'CERT', privateKey: 'PRIVATE-BYTES' });
   assert.deepEqual(infra.published, ['example.com']);
-  assert.ok(!JSON.stringify([zone, listDomains(deps)]).includes('CLAVE'));
-  assert.throws(() => updateConfig(deps, admin, component.id, 'quality', { domain: 'a.b.example.com', replicas: 1, tailnetOnly: false }), /no cubre/);
+  assert.ok(!JSON.stringify([zone, listDomains(deps)]).includes('PRIVATE-BYTES'));
+  assert.throws(() => updateConfig(deps, admin, component.id, 'quality', { domain: 'a.b.example.com', replicas: 1, tailnetOnly: false }), /does not cover/);
   deleteDomain(deps, admin, zone.id);
   assert.deepEqual(infra.published, []);
 
@@ -260,14 +260,14 @@ test('el certificado propio se publica en disco, sin exponer la clave, y debe cu
   assert.throws(() => files.inspect('no', 'no', new Date()), /PEM/);
 });
 
-test('los datos quedan en su servidor y los servicios sin datos conmutan y regresan', async () => {
+test('data stays on its server and services without data fail over and come back', async () => {
   const { deps, infra, admin, app, component } = setup();
-  const second = { ...infra.cluster[0]!, id: 'n2', hostname: 'dos', local: false };
+  const second = { ...infra.cluster[0]!, id: 'n2', hostname: 'two', local: false };
   infra.cluster.push(second);
-  updateConfig(deps, admin, component.id, 'quality', { replicas: 1, tailnetOnly: false, node: 'dos', failover: true });
+  updateConfig(deps, admin, component.id, 'quality', { replicas: 1, tailnetOnly: false, node: 'two', failover: true });
   await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
   const [spec] = [...infra.services.values()];
-  assert.equal(spec!.node, 'dos');
+  assert.equal(spec!.node, 'two');
   await environmentState(deps, admin, app.id, 'quality');
 
   second.ready = false;
@@ -275,18 +275,18 @@ test('los datos quedan en su servidor y los servicios sin datos conmutan y regre
   assert.equal(infra.placed.get(spec!.name), undefined);
   second.ready = true;
   await reconcilePlacement(deps);
-  assert.equal(infra.placed.get(spec!.name), 'dos');
+  assert.equal(infra.placed.get(spec!.name), 'two');
 
-  await assert.rejects(setNodeAvailability(deps, admin, 'n2', 'drain'), /rol/);
+  await assert.rejects(setNodeAvailability(deps, admin, 'n2', 'drain'), /role/);
   const owner = { ...admin, role: 'super_admin' as const };
   await assert.rejects(setNodeAvailability(deps, owner, 'n1', 'drain'), /panel/);
   assert.match(await joinCommand(deps, owner), /SWMTKN/);
 });
 
-test('las conexiones crean un usuario por app, ponen la red del servicio y protegen lo que se usa', async () => {
+test('connections create one user per app, add the service network and protect what is in use', async () => {
   const { deps, infra, admin, app, component } = setup();
-  const service = createService(deps, admin, app.projectId, { kind: 'postgres', slug: 'datos', version: '17-alpine', environment: 'quality' });
-  await assert.rejects(connect(deps, admin, { componentId: component.id, environment: 'quality', serviceAppId: service.id }), /Despliega primero/);
+  const service = createService(deps, admin, app.projectId, { kind: 'postgres', slug: 'data', version: '17-alpine', environment: 'quality' });
+  await assert.rejects(connect(deps, admin, { componentId: component.id, environment: 'quality', serviceAppId: service.id }), /Deploy .* first/);
   await (await deploy(deps, admin, service.id, 'quality', {})).done;
   await connect(deps, admin, { componentId: component.id, environment: 'quality', serviceAppId: service.id });
   const provision = infra.tasks.at(-1) as { env: Record<string, string>; command: string };
@@ -298,30 +298,30 @@ test('las conexiones crean un usuario por app, ponen la red del servicio y prote
   assert.ok(spec.env.DATABASE_URL!.startsWith(`postgres://${provision.env.NEW_USER}:`));
   assert.ok(!spec.env.DATABASE_URL!.includes(db.env.POSTGRES_PASSWORD!));
   assert.equal(spec.networks![0]!.name, db.networks![0]!.name);
-  assert.equal(db.networks![0]!.alias, 'osu-datos');
+  assert.equal(db.networks![0]!.alias, 'osu-data');
 
   const view = listConnections(deps, admin, service.id, 'quality');
   assert.equal(view.usedBy.length, 1);
   assert.ok(!JSON.stringify(view).includes(provision.env.NEW_PASSWORD!));
-  await assert.rejects(deleteApp(deps, admin, service.id), /Lo usan/);
+  await assert.rejects(deleteApp(deps, admin, service.id), /It is used by/);
   const cards = (await overview(deps, admin, 'quality'))[0]!.apps;
   assert.equal(cards.find((c) => c.id === service.id)!.backup, 'missing');
   assert.equal(cards.find((c) => c.id === app.id)!.uses[0]!.appId, service.id);
 
   disconnect(deps, admin, view.usedBy[0]!.id);
   assert.equal((await environmentState(deps, admin, app.id, 'quality')).components[0]!.pending, true);
-  assert.throws(() => createService(deps, admin, app.projectId, { kind: 'redis', slug: 'r', version: '7-alpine', environment: 'quality', volumeName: 'viejo' }), /contraseña/);
+  assert.throws(() => createService(deps, admin, app.projectId, { kind: 'redis', slug: 'r', version: '7-alpine', environment: 'quality', volumeName: 'old' }), /password/);
 });
 
-test('cada despliegue anota sus pasos y los logs se piden por cantidad o desde una hora', async () => {
+test('each deployment writes down its steps and logs are asked for by count or since a time', async () => {
   const { deps, infra, admin, app, component } = setup();
   const { id, done } = await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
   await done;
   const { log, status } = await deploymentLog(deps, admin, id);
   assert.equal(status, 'succeeded');
-  assert.match(log, /==> Preparando la red/);
-  assert.match(log, /réplicas nuevas en marcha/);
-  assert.match(log, /==> Despliegue correcto/);
+  assert.match(log, /==> Preparing the network/);
+  assert.match(log, /new replicas running/);
+  assert.match(log, /==> Deployment succeeded/);
   assert.equal((await deploymentLog(deps, admin, id)).log, log);
 
   const ranges: object[] = [];

@@ -1,6 +1,6 @@
 name: CI
 
-# Pruebas en cada pull request. release.yml las repite antes de publicar.
+# Tests on every pull request. release.yml runs them again before publishing.
 on:
   pull_request:
   workflow_call:
@@ -20,7 +20,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - name: Instalador, con Docker simulado
+      - name: Installer, with a simulated Docker
         run: |
           sh deploy/test-install.sh dash
           sh deploy/test-install.sh bash
@@ -29,5 +29,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Imagen e instalador, con Docker y Swarm reales
+      - name: Image and installer, with real Docker and Swarm
         run: sh deploy/test-docker.sh

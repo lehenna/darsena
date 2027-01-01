@@ -1,4 +1,4 @@
-// Lo que en la demo hace de GitHub, de cifrado y de servidor. Nada sale del navegador.
+// What plays GitHub, encryption and the server in the demo. Nothing leaves the browser.
 import { fakeInfra } from '@deploy/adapter-memory';
 import type { Deps, GitHubIdentity, Tokens } from '@deploy/core';
 
@@ -15,20 +15,20 @@ const tokens: Tokens = {
   equals: (a, b) => a === b,
 };
 
-/** Sin cifrar: en la demo solo hay datos inventados que desaparecen al recargar. */
+/** Unencrypted: the demo only holds made-up data that disappears on reload. */
 export const plainBox = {
   seal: (plain: string) => new TextEncoder().encode(plain),
   open: (sealed: Uint8Array) => new TextDecoder().decode(sealed),
 };
 
 const person = (login: string): GitHubIdentity => ({ id: Math.abs([...login].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % 1_000_000), login });
-export const OWNER = { ...person('capitana'), name: 'Persona de la demo' };
+export const OWNER = { ...person('captain'), name: 'Demo Person' };
 
-const REPOS = ['muelle/tienda', 'muelle/blog'];
+const REPOS = ['harbor/shop', 'harbor/blog'];
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 const github: Deps['github'] = {
-  describeApp: async () => ({ owner: 'muelle', clientId: 'Iv1.demo' }),
+  describeApp: async () => ({ owner: 'harbor', clientId: 'Iv1.demo' }),
   authorizeUrl: () => './',
   identify: async () => OWNER,
   userByLogin: async (login) => person(login),
@@ -41,14 +41,14 @@ const github: Deps['github'] = {
 };
 
 const MESSAGES = [
-  'INFO petición atendida en 12 ms', 'GET /health 200', '{"level":"debug","msg":"conexión con la base abierta"}',
-  'INFO pedido guardado', '{"level":40,"msg":"consulta lenta: 1200 ms"}', 'GET /api/productos 200', 'ERROR no se pudo enviar el correo, se reintentará',
+  'INFO request served in 12 ms', 'GET /health 200', '{"level":"debug","msg":"database connection opened"}',
+  'INFO order saved', '{"level":40,"msg":"slow query: 1200 ms"}', 'GET /api/products 200', 'ERROR could not send the email, it will be retried',
 ];
 
 export function demoDeps(store: Deps['store']): Deps {
   const infra = fakeInfra();
-  infra.cluster.push({ id: 'n2', hostname: 'dos', address: '100.0.0.2', manager: false, ready: true, availability: 'active', cpus: 2, memoryBytes: 4e9, local: false });
-  infra.state.images.push({ id: 'sha256:vieja', repository: 'ghcr.io/muelle/tienda', refs: ['ghcr.io/muelle/tienda:v1.2.0'] });
+  infra.cluster.push({ id: 'n2', hostname: 'two', address: '100.0.0.2', manager: false, ready: true, availability: 'active', cpus: 2, memoryBytes: 4e9, local: false });
+  infra.state.images.push({ id: 'sha256:old', repository: 'ghcr.io/harbor/shop', refs: ['ghcr.io/harbor/shop:v1.2.0'] });
   const start = Date.now() - 600_000;
   const history = Array.from({ length: 600 }, (_, i) => `${new Date(start + i * 1000).toISOString()} ${MESSAGES[i % MESSAGES.length]}`);
   return {
@@ -63,7 +63,7 @@ export function demoDeps(store: Deps['store']): Deps {
     builder: infra.builder,
     runner: infra.runner,
     docker: { ...infra.docker, logs: async (_name, { lines, since }) => history.filter((line) => !since || line >= since).slice(-(lines ?? history.length)).join('\n') },
-    // En la demo sirve cualquier token de gestión.
-    blobgate: { call: (access, method, path, body) => infra.blobgate.call({ ...access, token: 'bga_valido' }, method, path, body) },
+    // Any management token works in the demo.
+    blobgate: { call: (access, method, path, body) => infra.blobgate.call({ ...access, token: 'bga_valid' }, method, path, body) },
   };
 }

@@ -8,7 +8,7 @@ export { dockerRunner } from './runner.ts';
 export { dockerResources } from './resources.ts';
 export { demux, traefikLabels, type DockerTarget };
 
-/** Red compartida con Traefik y Blobgate. */
+/** Network shared with Traefik and Blobgate. */
 export const PUBLIC_NETWORK = 'proxy_net';
 
 const SECOND = 1_000_000_000;
@@ -37,7 +37,7 @@ export function serviceBody(spec: ServiceSpec, configIds: Record<string, string>
         }),
         ...(spec.volume && { Mounts: [{ Type: 'volume', Source: spec.volume.name, Target: spec.volume.path }] }),
       },
-      // Sin dominio ni datos públicos, el servicio queda solo en la red de su proyecto.
+      // With no domain and nothing public, the service stays in its project's network only.
       Networks: [...(spec.domain || spec.sharedNetwork ? [{ Target: PUBLIC_NETWORK }] : []), { Target: spec.network.name, Aliases: aliases },
         ...(spec.networks ?? []).map((n) => ({ Target: n.name, ...(n.alias && { Aliases: [n.alias] }) }))],
       RestartPolicy: { Condition: 'any', Delay: 5_000_000_000 },
@@ -52,7 +52,7 @@ export function serviceBody(spec: ServiceSpec, configIds: Record<string, string>
 const JOB_IMAGE = 'docker:28-cli';
 const pin = (node?: string) => (node ? [`node.hostname==${node}`] : []);
 
-/** "repo:etiqueta" o "repo@digest" → "repo". */
+/** "repo:tag" or "repo@digest" → "repo". */
 const repositoryOf = (ref: string) => ref.split('@')[0]!.replace(/:[^/:]*$/, '');
 
 export function dockerOrchestrator(target: DockerTarget): Orchestrator {
@@ -65,7 +65,7 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
     return response.body;
   }
 
-  /** Crea los Docker config que falten y devuelve sus ids por nombre. */
+  /** Creates the missing Docker configs and returns their ids by name. */
   async function configIds(spec: ServiceSpec) {
     const ids: Record<string, string> = {};
     for (const file of spec.files ?? []) {
@@ -81,8 +81,8 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
   const info = async () => (await ok('GET', '/info')).Swarm;
 
   /**
-   * La API solo ve volúmenes e imágenes del nodo del panel. Para los demás se lanza un trabajo
-   * de Swarm que ejecuta el script allí y se borra al terminar.
+   * The API only sees volumes and images of the panel's node. For the others a Swarm job runs
+   * the script there and is deleted when it finishes.
    */
   async function job(script: string, env: Record<string, string>, constraints: string[], everywhere = false) {
     const { ID } = await ok('POST', '/services/create', {
@@ -104,11 +104,11 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         const tasks: any[] = await ok('GET', `/tasks?filters=${query({ service: [ID] })}`);
         if (tasks.length && tasks.every((t) => ['complete', 'failed', 'rejected'].includes(t.Status.State))) {
-          if (tasks.some((t) => t.Status.State !== 'complete')) throw new DomainError('docker_error', 'La comprobación en el otro servidor falló.');
+          if (tasks.some((t) => t.Status.State !== 'complete')) throw new DomainError('docker_error', 'The check on the other server failed.');
           return demux((await raw('GET', `/services/${ID}/logs?stdout=1&stderr=1`)).data);
         }
       }
-      throw new DomainError('docker_error', 'El otro servidor no respondió a tiempo.');
+      throw new DomainError('docker_error', 'The other server did not answer in time.');
     } finally {
       await call('DELETE', `/services/${ID}`);
     }
@@ -148,7 +148,7 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
 
     async place(name, node) {
       const wanted = pin(node);
-      // Swarm cambia la versión mientras aplica una actualización: se relee y se reintenta.
+      // Swarm changes the version while applying an update: read again and retry.
       for (let attempt = 1; ; attempt++) {
         const current = await service(name);
         if (!current) return;
@@ -164,7 +164,7 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
 
     async sweep(repositories) {
       const local = (await info()).NodeID;
-      // Sin "-f": una imagen en uso no se borra.
+      // Without "-f": an image in use is not deleted.
       await job(
         'docker container prune -f --filter label=darsena.managed=true --filter until=1h; for r in $REPOSITORIES; do docker images -q "$r" | sort -u | xargs -r docker rmi || true; done',
         { REPOSITORIES: repositories.join(' ') }, [`node.id!=${local}`], true,
@@ -179,9 +179,9 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
         if (found.status === 404) return { exists: false, users: [] };
         if (found.status >= 300) throw failed(found.body, found.status);
       } else {
-        if (!target.ready) throw new DomainError('docker_error', `${target.hostname} no responde.`);
-        const output = await job('docker volume inspect "$VOLUME" >/dev/null 2>&1 && echo si || echo no', { VOLUME: name }, pin(node));
-        if (!output.includes('si')) return { exists: false, users: [] };
+        if (!target.ready) throw new DomainError('docker_error', '{server} does not respond.', { server: target.hostname });
+        const output = await job('docker volume inspect "$VOLUME" >/dev/null 2>&1 && echo yes || echo no', { VOLUME: name }, pin(node));
+        if (!output.includes('yes')) return { exists: false, users: [] };
       }
       const services: any[] = await ok('GET', '/services');
       const elsewhere = (s: any) => node && s.Spec.TaskTemplate.Placement?.Constraints?.some((c: string) => c.startsWith('node.hostname==') && c !== pin(node)[0]);
@@ -201,7 +201,7 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
       if (found.status !== 404) return;
       await ok('POST', '/networks/create', {
         Name: name, Driver: 'overlay', Attachable: true, Labels: { 'darsena.managed': 'true' },
-        // Entre servidores el tráfico va por Tailscale (MTU 1280) menos la cabecera VXLAN.
+        // Between servers traffic goes over Tailscale (MTU 1280) minus the VXLAN header.
         Options: { 'com.docker.network.driver.mtu': '1230' },
       });
     },
@@ -209,10 +209,10 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
     async apply(spec, auth) {
       const current = await service(spec.name);
       if (current && current.Spec.Labels?.['darsena.managed'] !== 'true') {
-        throw new DomainError('conflict', `Ya existe un servicio "${spec.name}" que no creó el panel.`);
+        throw new DomainError('conflict', 'There is already a service "{service}" that the panel did not create.', { service: spec.name });
       }
       const body = serviceBody(spec, await configIds(spec));
-      // La credencial de GHCR no se envía a otros registros.
+      // The GHCR credential is not sent to other registries.
       const credentials = authHeader(spec.image.startsWith('ghcr.io/') ? auth : undefined);
       if (!current) return void (await ok('POST', '/services/create', body, credentials));
       const next = body as ReturnType<typeof serviceBody> & { TaskTemplate: { ForceUpdate?: number } };
@@ -238,17 +238,17 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
 
     async restart(name) {
       const current = await service(name);
-      if (!current) throw new DomainError('not_found', 'El servicio no existe.');
+      if (!current) throw new DomainError('not_found', 'The service does not exist.');
       const spec = current.Spec;
       spec.TaskTemplate.ForceUpdate = (spec.TaskTemplate.ForceUpdate ?? 0) + 1;
-      // Sin cabecera de registro, Swarm reutiliza las credenciales del spec actual.
+      // Without a registry header, Swarm reuses the credentials of the current spec.
       await ok('POST', `/services/${current.ID}/update?version=${current.Version.Index}&registryAuthFrom=spec`, spec);
     },
 
     async logs(name, { lines, since }) {
       const range = since ? `since=${Math.floor(Date.parse(since) / 1000)}` : `tail=${lines}`;
       const response = await raw('GET', `/services/${encodeURIComponent(name)}/logs?stdout=1&stderr=1&timestamps=1&${range}`);
-      if (response.status >= 300) throw new DomainError('docker_error', 'Docker no pudo leer los logs del servicio.');
+      if (response.status >= 300) throw new DomainError('docker_error', "Docker could not read the service's logs.");
       return demux(response.data);
     },
 
@@ -275,7 +275,7 @@ export function dockerOrchestrator(target: DockerTarget): Orchestrator {
     },
 
     async removeImage(id) {
-      // Sin "force": si algo la usa, Docker responde con conflicto y se queda.
+      // Without "force": if something uses it, Docker answers with a conflict and it stays.
       return (await call('DELETE', `/images/${encodeURIComponent(id)}`)).status < 300;
     },
 

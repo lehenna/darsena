@@ -1,10 +1,10 @@
-# Solo el panel, por Tailscale y sin Traefik. Lo despliega install.sh.
+# The panel only, over Tailscale and without Traefik. install.sh deploys it.
 services:
   dashboard:
     image: ${DASHBOARD_IMAGE:?}
     environment:
       BIND_ADDR: ${TAILSCALE_IP:?}
-      # URL que escribes en el navegador; la Callback URL de la GitHub App sale de aquí.
+      # URL you type in the browser; the GitHub App's Callback URL comes from it.
       PUBLIC_URL: ${PUBLIC_URL:?}
       PORT: ${DASHBOARD_PORT:-38472}
       DATABASE_PATH: /data/dashboard.db

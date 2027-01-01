@@ -1,5 +1,5 @@
-import { setupSchema } from '@deploy/contracts';
-import { Button, Form, More, Muted, Narrow, Notice, Panel, SecretField, TextArea, TextField, Title } from '@deploy/ui';
+import { describeIssue, setupSchema } from '@deploy/contracts';
+import { Button, Form, More, Muted, Narrow, Notice, Panel, SecretField, t, TextArea, TextField, Title } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 
@@ -9,10 +9,7 @@ export function Setup({ callbackUrl, onDone }: { callbackUrl: string; onDone: ()
 
   async function submit(values: Record<string, string>) {
     const parsed = setupSchema.safeParse(values);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0]!;
-      return setError(`${issue.path.join('.')}: ${issue.message}`);
-    }
+    if (!parsed.success) return setError(t(describeIssue(parsed.error.issues[0]!)));
     setBusy(true);
     setError(undefined);
     try {
@@ -26,23 +23,23 @@ export function Setup({ callbackUrl, onDone }: { callbackUrl: string; onDone: ()
 
   return (
     <Narrow>
-      <Title>Configuración inicial</Title>
-      <Muted>Conecta la GitHub App de tu organización. En la App, usa esta Callback URL: {callbackUrl}</Muted>
+      <Title>{t('Initial setup')}</Title>
+      <Muted>{t("Connect your organization's GitHub App. In the App, use this Callback URL: {url}", { url: callbackUrl })}</Muted>
       <Panel>
         <Form onSubmit={submit}>
-          <SecretField name="token" label="Token de arranque" hint="Aparece en los logs del servidor." required />
-          <TextField name="org" label="Organización" required />
+          <SecretField name="token" label={t('Setup token')} hint={t('It appears in the server logs.')} required />
+          <TextField name="org" label={t('Organization')} required />
           <TextField name="appId" label="App ID" required />
           <TextField name="clientId" label="Client ID" required />
           <SecretField name="clientSecret" label="Client Secret" required />
           <TextArea name="privateKey" label="Private Key (PEM)" required />
-          <More summary="Opcional: webhooks y registro de imágenes">
-            <SecretField name="webhookSecret" label="Webhook secret" hint="Puedes dejarlo vacío: hoy no se usa." />
-            <TextField name="registryUser" label="Usuario de GHCR" />
-            <SecretField name="registryToken" label="Token de GHCR" hint="PAT clásico con read:packages, para imágenes privadas." />
+          <More summary={t('Optional: webhooks and image registry')}>
+            <SecretField name="webhookSecret" label="Webhook secret" hint={t('You can leave it empty: it is not used today.')} />
+            <TextField name="registryUser" label={t('GHCR user')} />
+            <SecretField name="registryToken" label={t('GHCR token')} hint={t('Classic PAT with read:packages, for private images.')} />
           </More>
           {error && <Notice tone="danger">{error}</Notice>}
-          <Button intent="primary" submit loading={busy}>Guardar y continuar</Button>
+          <Button intent="primary" submit loading={busy}>{t('Save and continue')}</Button>
         </Form>
       </Panel>
     </Narrow>

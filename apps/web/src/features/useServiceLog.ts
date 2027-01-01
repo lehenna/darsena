@@ -5,7 +5,7 @@ import { lastStamp, mergeLogs } from './logs.ts';
 const PAGE = 300;
 const count = (log: string) => log.split('\n').filter(Boolean).length;
 
-/** El final del registro en vivo y, a petición, tramos anteriores hasta donde Docker los guarde. */
+/** The live end of the log and, on demand, earlier stretches as far back as Docker keeps them. */
 export function useServiceLog(path: string, live: boolean) {
   const [log, setLog] = useState<string>();
   const [error, setError] = useState<string>();
@@ -34,7 +34,7 @@ export function useServiceLog(path: string, live: boolean) {
       } catch (e) {
         if (active) setError((e as Error).message);
       }
-      // Encadenado: una respuesta lenta no acumula peticiones.
+      // Chained: a slow response does not pile up requests.
       if (active && live) timer = setTimeout(poll, 2000);
     };
     void poll();

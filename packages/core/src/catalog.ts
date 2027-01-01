@@ -1,6 +1,7 @@
 import { canSee, isAdmin, requireApp, requireComponent, requireEnvironment, requireRole } from './access.ts';
 import { DomainError, type App, type Component, type Environment, type User } from './domain.ts';
 import { certificateFor } from './domains.ts';
+import { msg } from './message.ts';
 import type { Deps } from './ports.ts';
 
 export type NewComponent = Omit<Component, 'id' | 'appId'>;
@@ -10,8 +11,8 @@ export interface EnvChange {
   remove: string[];
 }
 
-function found<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new DomainError('not_found', `${what} no existe.`);
+function found<T>(value: T | undefined, missing: string): T {
+  if (value === undefined) throw new DomainError('not_found', missing);
   return value;
 }
 const audit = ({ store, now }: Deps, actor: User, action: string, target: string) => store.audit(now().toISOString(), actor.id, action, target);
@@ -22,11 +23,11 @@ export const listProjects = (deps: Deps, actor: User) =>
 export function getProject(deps: Deps, actor: User, id: string) {
   const project = deps.store.project(id);
   const apps = deps.store.apps(id).filter((a) => canSee(deps, actor, a.id));
-  if (!project || (!isAdmin(actor) && !apps.length)) throw new DomainError('not_found', 'El proyecto no existe.');
+  if (!project || (!isAdmin(actor) && !apps.length)) throw new DomainError('not_found', 'The project does not exist.');
   return { ...project, apps };
 }
 
-/** Lista plana para repartir accesos. */
+/** Flat list, to hand out access. */
 export function listApps(deps: Deps, actor: User) {
   requireRole(actor, 'admin');
   return deps.store.projects().flatMap((p) => deps.store.apps(p.id).map((a) => ({ id: a.id, name: `${p.slug}/${a.slug}` })));
@@ -35,7 +36,7 @@ export function listApps(deps: Deps, actor: User) {
 export function createProject(deps: Deps, actor: User, input: { slug: string; name: string }) {
   requireRole(actor, 'admin');
   return deps.store.transaction(() => {
-    if (deps.store.projects().some((p) => p.slug === input.slug)) throw new DomainError('conflict', 'Ya existe un proyecto con ese identificador.');
+    if (deps.store.projects().some((p) => p.slug === input.slug)) throw new DomainError('conflict', 'A project with that identifier already exists.');
     const project = { id: deps.tokens.id(), ...input };
     deps.store.insertProject(project);
     audit(deps, actor, 'project.created', project.slug);
@@ -46,25 +47,25 @@ export function createProject(deps: Deps, actor: User, input: { slug: string; na
 export function deleteProject(deps: Deps, actor: User, id: string) {
   requireRole(actor, 'admin');
   deps.store.transaction(() => {
-    const project = found(deps.store.project(id), 'El proyecto');
-    if (deps.store.apps(id).length) throw new DomainError('conflict', 'Borra primero las apps del proyecto.');
+    const project = found(deps.store.project(id), msg('The project does not exist.'));
+    if (deps.store.apps(id).length) throw new DomainError('conflict', "Delete the project's apps first.");
     deps.store.deleteProject(id);
     audit(deps, actor, 'project.deleted', project.slug);
   });
 }
 
-/** Con datos persistentes solo puede haber una instancia a la vez. */
+/** With persistent data only one instance can run at a time. */
 function normalize(input: NewComponent): NewComponent {
-  if (input.source === 'fixed' && !input.fixedTag) throw new DomainError('invalid_config', 'Indica la etiqueta fija de la imagen.');
+  if (input.source === 'fixed' && !input.fixedTag) throw new DomainError('invalid_config', "Enter the image's fixed tag.");
   if (input.source === 'build' && !input.image.startsWith('ghcr.io/')) {
-    throw new DomainError('invalid_config', 'Las imágenes que construye el panel se publican en ghcr.io.');
+    throw new DomainError('invalid_config', 'Images built by the panel are published to ghcr.io.');
   }
   return { ...input, updateOrder: input.volumePath ? 'stop-first' : input.updateOrder };
 }
 
 function insertComponents({ store, tokens }: Deps, appId: string, components: NewComponent[]) {
   for (const input of components) {
-    if (store.components(appId).some((c) => c.name === input.name)) throw new DomainError('conflict', `Ya hay un componente "${input.name}".`);
+    if (store.components(appId).some((c) => c.name === input.name)) throw new DomainError('conflict', 'There is already a component "{name}".', { name: input.name });
     store.insertComponent({ ...normalize(input), id: tokens.id(), appId });
   }
 }
@@ -72,8 +73,8 @@ function insertComponents({ store, tokens }: Deps, appId: string, components: Ne
 export function createApp(deps: Deps, actor: User, projectId: string, input: { slug: string; repo: string; components: NewComponent[] }): App {
   requireRole(actor, 'admin');
   return deps.store.transaction(() => {
-    found(deps.store.project(projectId), 'El proyecto');
-    if (deps.store.apps(projectId).some((a) => a.slug === input.slug)) throw new DomainError('conflict', 'Ya existe una app con ese identificador.');
+    found(deps.store.project(projectId), msg('The project does not exist.'));
+    if (deps.store.apps(projectId).some((a) => a.slug === input.slug)) throw new DomainError('conflict', 'An app with that identifier already exists.');
     const app = { id: deps.tokens.id(), projectId, slug: input.slug, repo: input.repo };
     deps.store.insertApp(app);
     insertComponents(deps, app.id, input.components);
@@ -85,17 +86,17 @@ export function createApp(deps: Deps, actor: User, projectId: string, input: { s
 export function addComponent(deps: Deps, actor: User, appId: string, input: NewComponent) {
   requireRole(actor, 'admin');
   deps.store.transaction(() => {
-    const app = found(deps.store.app(appId), 'La app');
+    const app = found(deps.store.app(appId), msg('The app does not exist.'));
     insertComponents(deps, appId, [input]);
     audit(deps, actor, 'component.added', `${app.slug}/${input.name}`);
   });
 }
 
-/** El nombre no cambia: forma parte del servicio y de su volumen. */
+/** The name does not change: it is part of the service and of its volume. */
 export function updateComponent(deps: Deps, actor: User, componentId: string, input: NewComponent) {
   requireRole(actor, 'admin');
   deps.store.transaction(() => {
-    const current = found(deps.store.component(componentId), 'El componente');
+    const current = found(deps.store.component(componentId), msg('The component does not exist.'));
     deps.store.updateComponent({ ...normalize(input), name: current.name, id: current.id, appId: current.appId });
     audit(deps, actor, 'component.updated', current.name);
   });
@@ -114,21 +115,21 @@ export function getApp(deps: Deps, actor: User, id: string) {
 export function updateConfig(deps: Deps, actor: User, componentId: string, environment: Environment, input: { domain?: string; aliases?: string[]; volumeName?: string; replicas: number; tailnetOnly: boolean; node?: string; failover?: boolean }) {
   requireRole(actor, 'admin');
   return deps.store.transaction(() => {
-    const component = found(deps.store.component(componentId), 'El componente');
+    const component = found(deps.store.component(componentId), msg('The component does not exist.'));
     requireEnvironment(deps, environment);
-    if (component.volumePath && input.replicas > 1) throw new DomainError('invalid_config', 'Un componente con datos admite una sola réplica.');
+    if (component.volumePath && input.replicas > 1) throw new DomainError('invalid_config', 'A component with data allows a single replica.');
     const aliases = [...new Set(input.aliases ?? [])].filter((a) => a !== input.domain);
-    if (aliases.length && !input.domain) throw new DomainError('invalid_config', 'Elige primero el dominio principal.');
+    if (aliases.length && !input.domain) throw new DomainError('invalid_config', 'Choose the main domain first.');
     const hosts = input.domain ? [input.domain, ...aliases] : [];
     const modes = new Set(hosts.map((host) => certificateFor(deps.store.domains(), host, environment).mode));
-    if (modes.size > 1) throw new DomainError('invalid_config', 'Todos los nombres tienen que usar el mismo tipo de certificado.');
+    if (modes.size > 1) throw new DomainError('invalid_config', 'All the names must use the same kind of certificate.');
     for (const host of hosts) {
       const owner = deps.store.domainOwner(host);
       if (owner && (owner.componentId !== componentId || owner.environment !== environment)) {
-        throw new DomainError('conflict', `${host} ya lo usa otro componente o entorno.`);
+        throw new DomainError('conflict', '{host} is already used by another component or environment.', { host });
       }
     }
-    if (input.volumeName && !component.volumePath) throw new DomainError('invalid_config', 'El componente no tiene datos persistentes.');
+    if (input.volumeName && !component.volumePath) throw new DomainError('invalid_config', 'The component has no persistent data.');
     const config = {
       ...deps.store.config(componentId, environment),
       domain: input.domain, aliases, volumeName: input.volumeName, replicas: input.replicas, tailnetOnly: input.tailnetOnly,
@@ -140,7 +141,7 @@ export function updateConfig(deps: Deps, actor: User, componentId: string, envir
   });
 }
 
-/** Las secretas salen sin valor: no hay forma de leerlas desde fuera. */
+/** Secrets come out without a value: there is no way to read them from outside. */
 export function getEnv(deps: Deps, actor: User, componentId: string, environment: Environment) {
   requireComponent(deps, actor, componentId, 'deployer');
   requireEnvironment(deps, environment);
@@ -154,20 +155,20 @@ export function patchEnv(deps: Deps, actor: User, componentId: string, environme
   requireRole(actor, 'admin');
   const { store, now } = deps;
   store.transaction(() => {
-    const component = found(store.component(componentId), 'El componente');
+    const component = found(store.component(componentId), msg('The component does not exist.'));
     requireEnvironment(deps, environment);
     const config = store.config(componentId, environment);
-    if (config.revision !== change.revision) throw new DomainError('conflict', 'Alguien cambió las variables. Recarga y vuelve a intentarlo.');
+    if (config.revision !== change.revision) throw new DomainError('conflict', 'Someone else changed the variables. Reload and try again.');
     const current = new Map(store.envVars(componentId, environment).map((v) => [v.key, v]));
 
     for (const { key, value, secret, build } of change.set) {
       const before = current.get(key);
-      // Sin valor nuevo solo se puede conservar el que hay, y nunca para destapar un secreto.
+      // Without a new value only the current one can be kept, and never to uncover a secret.
       if (value === undefined && (!before || (before.secret && !secret))) {
-        throw new DomainError('value_required', `Escribe el valor de ${key}.`);
+        throw new DomainError('value_required', 'Enter the value of {key}.', { key });
       }
-      // Un argumento de build queda escrito en la imagen: no puede ser secreto.
-      if (build && secret) throw new DomainError('invalid_config', `${key}: una variable de build no puede ser secreta.`);
+      // A build argument stays written in the image: it cannot be secret.
+      if (build && secret) throw new DomainError('invalid_config', '{key}: a build variable cannot be secret.', { key });
       store.putEnvVar(componentId, environment, { key, value: value ?? before!.value, secret, build, updatedAt: now().toISOString() });
     }
     for (const key of change.remove) store.deleteEnvVar(componentId, environment, key);

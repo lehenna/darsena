@@ -1,6 +1,6 @@
 /*
- * Única frontera con la librería visual. Para cambiar de librería se reescribe
- * este archivo conservando las propiedades; la aplicación no cambia.
+ * The only boundary with the UI library. Changing libraries means rewriting this
+ * file while keeping the props; the app does not change.
  */
 import {
   Alert, AppShell, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
@@ -9,13 +9,23 @@ import {
 import { apply, openDialog, read } from '@sillarui/core';
 import { Harbor, Icon, Logo, type IconName } from './icons.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { chooseLanguage, language, LANGUAGES, t } from './i18n.ts';
 
-/** Oscuro salvo que la persona haya elegido claro; la elección queda en una cookie. */
+/** Dark unless the person chose light; the choice is kept in a cookie. */
 export function initTheme() {
   const saved = read();
   apply({ ...saved, theme: saved.theme === 'light' ? 'light' : 'dark' });
 }
-const ThemeSwitch = () => <ThemeToggle label="Cambiar entre tema oscuro y claro" />;
+const ThemeSwitch = () => <ThemeToggle label={t('Switch between dark and light theme')} />;
+const LanguageSwitch = () => (
+  <div className="ui-languages" role="group" aria-label={t('Language')}>
+    {LANGUAGES.map(({ code, name }) => (
+      <button key={code} type="button" className="ui-toggle" aria-pressed={code === language} aria-label={name} title={name} onClick={() => chooseLanguage(code)}>
+        {code.toUpperCase()}
+      </button>
+    ))}
+  </div>
+);
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 interface Field { name: string; label: string; hint?: string; required?: boolean; defaultValue?: string }
@@ -47,7 +57,7 @@ export const CheckField = ({ name, label, defaultChecked }: { name: string; labe
   <Checkbox name={name} label={label} defaultChecked={defaultChecked} />
 );
 
-/** Formulario que entrega sus campos como objeto. */
+/** A form that hands over its fields as an object. */
 export function Form({ onSubmit, children }: { onSubmit: (values: Record<string, string>, form: HTMLFormElement) => void; children: ReactNode }) {
   return (
     <form
@@ -63,7 +73,7 @@ export function Form({ onSubmit, children }: { onSubmit: (values: Record<string,
 
 export const Stack = ({ children }: { children: ReactNode }) => <SlStack gap="md">{children}</SlStack>;
 export const Row = ({ children }: { children: ReactNode }) => <div className="ui-row">{children}</div>;
-/** El estado va en la cabecera del panel, lejos de los botones. */
+/** The status goes in the panel header, away from the buttons. */
 export const Panel = ({ title, status, children }: { title?: string; status?: ReactNode; children: ReactNode }) => (
   <Card>
     <Stack>
@@ -77,18 +87,18 @@ export const Muted = ({ children }: { children: ReactNode }) => <Text tone="mute
 export const Notice = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <Alert tone={tone}>{children}</Alert>;
 const BADGE: Record<Tone, ChipTone> = { neutral: 'off', accent: 'busy', success: 'ok', warning: 'warn', danger: 'bad' };
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <Chip tone={BADGE[tone]}>{children}</Chip>;
-export const Loading = () => <Spinner label="Cargando" />;
-/** Divulgación progresiva: lo avanzado queda plegado. */
+export const Loading = () => <Spinner label={t('Loading')} />;
+/** Progressive disclosure: advanced settings stay folded. */
 export const More = ({ summary, children }: { summary: string; children: ReactNode }) => <Collapsible summary={summary}>{children}</Collapsible>;
 
 export const Narrow = ({ children }: { children: ReactNode }) => (
-  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><ThemeSwitch /></div>{children}<Harbor /></Stack></main>
+  <main className="ui-narrow"><Stack><div className="ui-bar"><strong className="ui-brand"><Logo />Dársena</strong><div className="ui-actions"><LanguageSwitch /><ThemeSwitch /></div></div>{children}<Harbor /></Stack></main>
 );
 
 export function Shell({ brand, account, nav, children }: {
   brand: string; account: ReactNode; nav: { label: string; hint?: string; icon: IconName; hue: string; current: boolean; onSelect: () => void }[]; children: ReactNode;
 }) {
-  // En pantallas estrechas el menú es un cajón: se cierra al elegir.
+  // On narrow screens the menu is a drawer: it closes when an item is chosen.
   const select = (item: { onSelect: () => void }) => {
     document.querySelector<HTMLElement>('[popover]:popover-open')?.hidePopover();
     item.onSelect();
@@ -96,7 +106,7 @@ export function Shell({ brand, account, nav, children }: {
   return (
     <AppShell
       slots={{
-        header: <div className="ui-bar"><strong className="ui-brand"><Logo />{brand}</strong><div className="ui-actions"><ThemeSwitch />{account}</div></div>,
+        header: <div className="ui-bar"><strong className="ui-brand"><Logo />{brand}</strong><div className="ui-actions"><LanguageSwitch /><ThemeSwitch />{account}</div></div>,
         nav: (
           <Stack>
             {nav.map((item) => (
@@ -124,7 +134,7 @@ export function DataTable({ caption, columns, rows }: { caption: string; columns
   );
 }
 
-/** Se muestra mientras está montado; avisa si se confirmó o se canceló. */
+/** Shown while mounted; reports whether it was confirmed or cancelled. */
 export function ConfirmDialog(props: { title: string; confirmLabel: string; children: ReactNode; onClose: (confirmed: boolean) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
@@ -138,12 +148,12 @@ export function ConfirmDialog(props: { title: string; confirmLabel: string; chil
   }, []);
   return (
     <div ref={host}>
-      <SlConfirm title={props.title} confirm={props.confirmLabel} cancel="Cancelar">{props.children}</SlConfirm>
+      <SlConfirm title={props.title} confirm={props.confirmLabel} cancel={t('Cancel')}>{props.children}</SlConfirm>
     </div>
   );
 }
 
-/** Ventana para crear o editar. Está abierta mientras esté montada. */
+/** Window to create or edit. It is open while mounted. */
 export function Modal({ title, description, children, onClose }: { title: string; description?: string; children: ReactNode; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -157,7 +167,7 @@ export function Modal({ title, description, children, onClose }: { title: string
   }, []);
   return (
     <div ref={host}>
-      <SlDialog title={title} description={description} closeLabel="Cerrar" size="lg"><Stack>{children}</Stack></SlDialog>
+      <SlDialog title={title} description={description} closeLabel={t('Close')} size="lg"><Stack>{children}</Stack></SlDialog>
     </div>
   );
 }
@@ -174,7 +184,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: {
   );
 }
 
-/** Título de página, con volver y acciones. */
+/** Page title, with a way back and actions. */
 export function PageHeader({ title, term, subtitle, back, actions }: {
   title: string; term?: string; subtitle?: string; back?: { label: string; onClick: () => void }; actions?: ReactNode;
 }) {
@@ -196,9 +206,9 @@ export const CardButton = ({ title, detail, onClick }: { title: string; detail?:
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
   <div className="ui-empty"><Harbor /><strong>{title}</strong>{children}</div>
 );
-export const Log = ({ text }: { text: string }) => <pre className="ui-log" tabIndex={0}>{text || 'Sin salida todavía.'}</pre>;
+export const Log = ({ text }: { text: string }) => <pre className="ui-log" tabIndex={0}>{text || t('No output yet.')}</pre>;
 
-/** Quién ha entrado, con su menú. Sin avatar muestra la inicial. */
+/** Who is signed in, with their menu. Without an avatar it shows the initial. */
 export function AccountMenu({ name, avatarUrl, onSignOut }: { name: string; avatarUrl?: string; onSignOut: () => void }) {
   const [broken, setBroken] = useState(false);
   return (
@@ -212,7 +222,7 @@ export function AccountMenu({ name, avatarUrl, onSignOut }: { name: string; avat
         </DropdownMenuTrigger>
         <DropdownMenuContent id="ui-account-menu">
           <DropdownMenuLabel>{name}</DropdownMenuLabel>
-          <DropdownMenuItem tone="danger" onClick={onSignOut}>Cerrar sesión</DropdownMenuItem>
+          <DropdownMenuItem tone="danger" onClick={onSignOut}>{t('Sign out')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuRoot>
     </div>
@@ -220,13 +230,13 @@ export function AccountMenu({ name, avatarUrl, onSignOut }: { name: string; avat
 }
 
 export type ChipTone = 'ok' | 'warn' | 'bad' | 'busy' | 'off' | 'info';
-/** Semáforo: el color acompaña siempre a un texto, nunca va solo. */
+/** Traffic light: the color always goes with a text, never alone. */
 export const Chip = ({ tone, children }: { tone: ChipTone; children: ReactNode }) => (
   <span className={`ui-chip ui-chip-${tone}`}><i aria-hidden="true" />{children}</span>
 );
 export const Chips = ({ children }: { children: ReactNode }) => <span className="ui-chips">{children}</span>;
 
-/** Tarjeta del mapa: qué es, cómo está y con qué se relaciona. */
+/** Map card: what it is, how it is doing and what it relates to. */
 export const Tile = ({ title, kind, lines, chips, footer, onClick }: {
   title: string; kind: string; lines: string[]; chips: ReactNode; footer?: ReactNode; onClick: () => void;
 }) => (
@@ -249,7 +259,7 @@ export const Section = ({ title, note, actions, children }: { title: string; not
   </section>
 );
 
-/** Ayuda plegada para quien empieza, con enlaces a la documentación oficial. */
+/** Folded help for newcomers, with links to the official documentation. */
 export const Help = ({ title, children, links }: { title: string; children: ReactNode; links?: { label: string; href: string }[] }) => (
   <details className="ui-help">
     <summary>{title}</summary>
@@ -263,7 +273,7 @@ export const Help = ({ title, children, links }: { title: string; children: Reac
 );
 
 export interface LogLine { id: string; time: string; level: string; text: string }
-/** Registro coloreado por nivel. Sigue el final mientras nadie suba; al llegar arriba pide lo anterior. */
+/** Log colored by level. It follows the end until someone scrolls up; reaching the top asks for older lines. */
 export function LogView({ lines, onOlder, loadingOlder }: { lines: LogLine[]; onOlder?: () => void; loadingOlder?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -271,20 +281,20 @@ export function LogView({ lines, onOlder, loadingOlder }: { lines: LogLine[]; on
   useLayoutEffect(() => {
     const b = box.current!;
     const first = lines[0]?.id ?? '';
-    // Si se añadió algo por arriba, la persona se queda en la línea que estaba leyendo.
+    // When lines are added above, the person stays on the line they were reading.
     if (atEnd.current) b.scrollTop = b.scrollHeight;
     else if (first !== before.current.first) b.scrollTop += b.scrollHeight - before.current.height;
     before.current = { first, height: b.scrollHeight };
   }, [lines]);
   return (
-    <div ref={box} className="ui-log ui-logview" tabIndex={0} role="log" aria-label="Registro"
+    <div ref={box} className="ui-log ui-logview" tabIndex={0} role="log" aria-label={t('Log')}
       onScroll={() => {
         const b = box.current!;
         atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40;
         if (b.scrollTop < 40 && !loadingOlder) onOlder?.();
       }}>
-      {onOlder && <button type="button" className="ui-toggle ui-older" disabled={loadingOlder} onClick={onOlder}>{loadingOlder ? 'Cargando…' : 'Cargar anteriores'}</button>}
-      {lines.length === 0 ? <div>Nada que mostrar.</div> : lines.map((line) => (
+      {onOlder && <button type="button" className="ui-toggle ui-older" disabled={loadingOlder} onClick={onOlder}>{loadingOlder ? t('Loading…') : t('Load older')}</button>}
+      {lines.length === 0 ? <div>{t('Nothing to show.')}</div> : lines.map((line) => (
         <div key={line.id} className={`ui-line ui-line-${line.level}`}>
           <time>{line.time}</time><b>{line.level === 'other' ? '' : line.level}</b><span>{line.text}</span>
         </div>
@@ -300,7 +310,7 @@ export const SearchField = ({ label, value, onChange }: { label: string; value: 
   <input className="ui-search" type="search" aria-label={label} placeholder={`${label}…`} value={value} onChange={(e) => onChange(e.target.value)} />
 );
 
-/** Una lista que llega del servidor: cargando, vacía o con contenido. Si la carga falló, el aviso ya lo dice. */
+/** A list coming from the server: loading, empty or with content. If loading failed, the notice already says so. */
 export function Listed<T>({ items, failed, empty, children }: { items: T[] | undefined; failed?: boolean; empty: ReactNode; children: (items: T[]) => ReactNode }) {
   if (!items) return failed ? null : <Loading />;
   if (items.length === 0) return empty;

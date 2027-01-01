@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-// Formato: marca, sal, iv, etiqueta y el contenido cifrado con AES-256-GCM.
+// Format: magic, salt, iv, tag and the content encrypted with AES-256-GCM.
 const MAGIC = Buffer.from('DARSENA001');
 const key = (passphrase: string, salt: Uint8Array) => scryptSync(passphrase, salt, 32, { N: 2 ** 15, maxmem: 64 * 1024 * 1024 });
 
@@ -18,7 +18,7 @@ export function pack(files: Record<string, Uint8Array>, passphrase: string): Uin
 
 export function unpack(data: Uint8Array, passphrase: string): Record<string, Buffer> {
   const buffer = Buffer.from(data);
-  if (!buffer.subarray(0, 10).equals(MAGIC)) throw new Error('No es una copia del panel.');
+  if (!buffer.subarray(0, 10).equals(MAGIC)) throw new Error('This is not a panel backup.');
   const decipher = createDecipheriv('aes-256-gcm', key(passphrase, buffer.subarray(10, 26)), buffer.subarray(26, 38));
   decipher.setAuthTag(buffer.subarray(38, 54));
   const plain = gunzipSync(Buffer.concat([decipher.update(buffer.subarray(54)), decipher.final()]));
@@ -35,7 +35,7 @@ export function panelSnapshot(store: { snapshot(to: string): void }, databasePat
   }
 }
 
-/** Deja la base y la clave en una carpeta vacía; nunca sobrescribe. */
+/** Leaves the database and the key in an empty folder; it never overwrites. */
 export function restorePanel(file: string, directory: string, passphrase: string) {
   for (const [name, data] of Object.entries(unpack(readFileSync(file), passphrase))) {
     if (!['dashboard.db', 'master.key'].includes(name)) continue;

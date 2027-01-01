@@ -1,79 +1,84 @@
-import { Help } from '@deploy/ui';
+import { Help, msg, t } from '@deploy/ui';
 
 const link = (label: string, href: string) => ({ label, href });
 export const LINKS = {
-  docker: link('Qué es Docker', 'https://docs.docker.com/get-started/docker-overview/'),
-  swarm: link('Conceptos de Docker Swarm', 'https://docs.docker.com/engine/swarm/key-concepts/'),
-  releases: link('Crear releases en GitHub', 'https://docs.github.com/en/repositories/releasing-projects-on-github'),
-  env: link('Configuración en variables de entorno', 'https://12factor.net/es/config'),
-  tailscale: link('Instalar Tailscale', 'https://tailscale.com/kb/1017/install'),
-  origin: link('Certificados de origen de Cloudflare', 'https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/'),
-  postgres: link('Tutorial de PostgreSQL', 'https://www.postgresql.org/docs/current/tutorial.html'),
-  mysql: link('Tutorial de MySQL', 'https://dev.mysql.com/doc/refman/8.4/en/tutorial.html'),
-  mariadb: link('Documentación de MariaDB', 'https://mariadb.com/kb/en/documentation/'),
-  mongodb: link('Manual de MongoDB', 'https://www.mongodb.com/docs/manual/'),
-  redis: link('Documentación de Redis', 'https://redis.io/docs/latest/'),
+  docker: link(msg('What is Docker'), 'https://docs.docker.com/get-started/docker-overview/'),
+  swarm: link(msg('Docker Swarm concepts'), 'https://docs.docker.com/engine/swarm/key-concepts/'),
+  releases: link(msg('Creating releases on GitHub'), 'https://docs.github.com/en/repositories/releasing-projects-on-github'),
+  env: link(msg('Configuration in environment variables'), msg('https://12factor.net/config')),
+  tailscale: link(msg('Install Tailscale'), 'https://tailscale.com/kb/1017/install'),
+  origin: link(msg('Cloudflare origin certificates'), 'https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/'),
+  postgres: link(msg('PostgreSQL tutorial'), 'https://www.postgresql.org/docs/current/tutorial.html'),
+  mysql: link(msg('MySQL tutorial'), 'https://dev.mysql.com/doc/refman/8.4/en/tutorial.html'),
+  mariadb: link(msg('MariaDB documentation'), 'https://mariadb.com/kb/en/documentation/'),
+  mongodb: link(msg('MongoDB manual'), 'https://www.mongodb.com/docs/manual/'),
+  redis: link(msg('Redis documentation'), 'https://redis.io/docs/latest/'),
 };
 
 const TOPICS = {
   map: {
-    title: '¿Cómo leo este mapa?',
-    body: ['Cada tarjeta es algo que corre en tus servidores. Arriba van las bases de datos y servicios; debajo, las apps de cada proyecto.',
-      'Verde: funciona. Ámbar: revísalo (faltan réplicas, hay cambios sin aplicar o no tiene copia). Rojo: no funciona o falló. Morado: está trabajando.',
-      'Las etiquetas de una tarjeta dicen qué usa o quién la usa.'],
+    title: msg('How do I read this map?'),
+    body: [msg('Each card is something running on your servers. Databases and services go on top; below, the apps of each project.'),
+      msg('Green: it works. Amber: check it (replicas are missing, there are unapplied changes or it has no backup). Red: it does not work or failed. Purple: it is working on something.'),
+      msg('The tags on a card say what it uses or who uses it.')],
     links: [LINKS.docker],
   },
   deploy: {
-    title: '¿Qué pasa al desplegar?',
-    body: ['Se descarga la imagen, se arrancan las réplicas nuevas y solo entonces se retiran las anteriores. Si no arrancan, se vuelve atrás.',
-      'Las apps salen de una release de GitHub. Las bases de datos usan una versión fija.'],
+    title: msg('What happens on deploy?'),
+    body: [msg('The image is pulled, the new replicas start and only then the old ones are removed. If they do not start, it rolls back.'),
+      msg('Apps come from a GitHub release. Databases use a fixed version.')],
     links: [LINKS.releases, LINKS.swarm],
   },
   connections: {
-    title: '¿Qué es una conexión?',
-    body: ['Dice que una app usa una base de datos o servicio. Dársena crea el usuario, pone la red y entrega la dirección en una variable como DATABASE_URL: tu código solo tiene que leerla.',
-      'Después de conectar o desconectar hay que volver a desplegar la app. Desconectar no borra datos.'],
+    title: msg('What is a connection?'),
+    body: [msg('It says that an app uses a database or service. Dársena creates the user, sets up the network and hands over the address in a variable such as DATABASE_URL: your code only has to read it.'),
+      msg('After connecting or disconnecting, the app has to be deployed again. Disconnecting does not delete data.')],
     links: [LINKS.env],
   },
   vars: {
-    title: '¿Secreta o común?',
-    body: ['Una secreta se guarda cifrada y no vuelve a mostrarse: úsala para contraseñas y tokens. Una común se puede ver y editar.',
-      'Las de build se usan al construir la imagen y quedan escritas en ella: nunca pongas secretos ahí.'],
+    title: msg('Secret or shared?'),
+    body: [msg('A secret one is stored encrypted and never shown again: use it for passwords and tokens. A shared one can be seen and edited.'),
+      msg('Build variables are used when building the image and stay written in it: never put secrets there.')],
     links: [LINKS.env],
   },
   jobs: {
-    title: '¿Qué es un backup aquí?',
-    body: ['Una copia de la base que se sube a tu almacenamiento a través de Blobgate, con la frecuencia y la duración que elijas. Es copia completa, no incremental.',
-      'Una copia que nunca has restaurado no está comprobada: prueba a restaurar en Quality.'],
+    title: msg('What is a backup here?'),
+    body: [msg('A copy of the database uploaded to your storage through Blobgate, as often and for as long as you choose. It is a full copy, not incremental.'),
+      msg('A copy you have never restored is not proven: try restoring in Quality.')],
     links: [],
   },
   logs: {
-    title: '¿Cómo leo los logs?',
-    body: ['Es lo que el servicio va escribiendo. Empieza por las líneas rojas (errores) y mira lo que pasó justo antes.',
-      'Los botones de nivel filtran y la búsqueda mira el texto de lo cargado. Se actualiza cada 2 segundos; al subir se cargan las líneas anteriores.'],
+    title: msg('How do I read the logs?'),
+    body: [msg('It is what the service writes as it goes. Start with the red lines (errors) and look at what happened just before.'),
+      msg('The level buttons filter and the search looks at the text already loaded. It refreshes every 2 seconds; scrolling up loads earlier lines.')],
     links: [],
   },
   domains: {
-    title: '¿Qué certificado elijo?',
-    body: ['Automático: para dominios que apuntan a la IP pública del servidor. Propio: pegas certificado y clave, por ejemplo un certificado de origen de Cloudflare (solo vale con su proxy activado).'],
+    title: msg('Which certificate do I choose?'),
+    body: [msg("Automatic: for domains pointing to the server's public IP. Own: you paste certificate and key, for example a Cloudflare origin certificate (only valid with their proxy turned on).")],
     links: [LINKS.origin],
   },
   resources: {
-    title: '¿Qué son y cuándo borrarlos?',
-    body: ['Volumen: donde una app guarda datos que sobreviven a sus reinicios. Red: por donde se hablan los contenedores. Imagen: el programa empaquetado que se ejecuta.',
-      'Solo se puede borrar lo que nadie usa ni tiene reservado. Las imágenes sin uso de tus apps se limpian solas. Un volumen creado aquí puede usarse desde la pestaña Configuración de una app.'],
+    title: msg('What are they and when should I delete them?'),
+    body: [msg('Volume: where an app keeps data that survives restarts. Network: how containers talk to each other. Image: the packaged program that runs.'),
+      msg('Only what nobody uses or has reserved can be deleted. Unused images of your apps are cleaned up on their own. A volume created here can be used from the Configuration tab of an app.')],
     links: [LINKS.swarm],
   },
   nodes: {
-    title: '¿Para qué sumar servidores?',
-    body: ['Para repartir carga y que las apps sin datos sigan si uno cae. Las bases de datos se quedan en su servidor.',
-      '"Vaciar" sirve para hacer mantenimiento sin cortar lo que puede moverse.'],
+    title: msg('Why add servers?'),
+    body: [msg('To spread the load and keep apps without data running if one goes down. Databases stay on their server.'),
+      msg('"Drain" is for maintenance without cutting what can move.')],
     links: [LINKS.swarm, LINKS.tailscale],
   },
 };
 
-export const Topic = ({ id }: { id: keyof typeof TOPICS }) => (
-  <Help title={TOPICS[id].title} links={TOPICS[id].links.length ? TOPICS[id].links : undefined}>
-    {TOPICS[id].body.map((text) => <p key={text}>{text}</p>)}
-  </Help>
-);
+export const Topic = ({ id }: { id: keyof typeof TOPICS }) => {
+  const { title, body, links } = TOPICS[id];
+  return (
+    <Help title={t(title)} links={links.length ? links.map(translated) : undefined}>
+      {body.map((text) => <p key={text}>{t(text)}</p>)}
+    </Help>
+  );
+};
+
+export const translated = ({ label, href }: { label: string; href: string }) => ({ label: t(label), href: t(href) });

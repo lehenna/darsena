@@ -1,6 +1,6 @@
 /*
- * Lleva las peticiones del panel al servidor que corre en esta misma página. El
- * panel no sabe que está en una demo. Todo lo demás pasa sin tocar.
+ * Takes the panel's requests to the server running in this same page. The panel
+ * does not know it is in a demo. Everything else passes through untouched.
  */
 export interface Server {
   fetch(request: Request): Response | Promise<Response>;
@@ -8,7 +8,7 @@ export interface Server {
 
 export const ORIGIN = 'http://demo.darsena';
 
-/** El navegador no deja poner "cookie" ni "origin" en una petición: se sustituyen sus cabeceras. */
+/** The browser does not allow setting "cookie" or "origin" on a request: its headers are replaced. */
 export function request(method: string, path: string, session: string, body?: string) {
   const built = new Request(`${ORIGIN}${path}`, { method, body });
   const headers = new Headers({ origin: ORIGIN, cookie: `session=${session}`, 'content-type': 'application/json' });
@@ -23,11 +23,11 @@ export function installNetwork(server: Server, session: string) {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     const at = url.pathname.indexOf('/api/v1');
     if (at < 0) return real(input, init);
-    // Un instante de espera, para que se vean los estados de carga.
+    // A short wait, so the loading states can be seen.
     await new Promise((resolve) => setTimeout(resolve, 100));
     return server.fetch(request(init.method ?? 'GET', url.pathname.slice(at) + url.search, session, init.body as string | undefined));
   };
-  // "Entrar con GitHub" iría a GitHub: en la demo recargar ya deja la sesión iniciada.
+  // "Sign in with GitHub" would go to GitHub: in the demo, reloading is already signed in.
   document.addEventListener('click', (event) => {
     if (!(event.target as Element).closest('a[href*="/api/v1/"]')) return;
     event.preventDefault();

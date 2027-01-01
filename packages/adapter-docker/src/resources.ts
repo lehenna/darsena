@@ -4,7 +4,7 @@ import { dockerClient, type DockerTarget } from './client.ts';
 const serviceName = (service: any) => String(service.Spec.Name);
 const containerName = (container: any) => String(container.Names?.[0] ?? container.Id).replace(/^\//, '');
 
-/** Volúmenes y redes de este servidor, con quién los tiene montados o conectados. */
+/** This server's volumes and networks, with who has them mounted or connected. */
 export function dockerResources(target: DockerTarget): Resources {
   const { call, ok } = dockerClient(target);
   const holders = async () => Promise.all([ok('GET', '/services'), ok('GET', '/containers/json?all=true')]) as Promise<[any[], any[]]>;
@@ -26,7 +26,7 @@ export function dockerResources(target: DockerTarget): Resources {
     async createVolume(name) {
       await ok('POST', '/volumes/create', { Name: name, Labels: { 'darsena.managed': 'true' } });
     },
-    // Sin "force": si algo lo monta, Docker responde con conflicto.
+    // Without "force": if something mounts it, Docker answers with a conflict.
     removeVolume: (name) => removed(`/volumes/${encodeURIComponent(name)}`),
 
     async networks() {

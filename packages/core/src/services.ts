@@ -12,15 +12,15 @@ export interface Login { user: string; password: string; database: string }
 
 interface Template {
   label: string;
-  /** La primera es la recomendada. */
+  /** The first one is recommended. */
   versions: string[];
   component: (version: string) => Partial<NewComponent> & Pick<NewComponent, 'name' | 'image' | 'internalPort' | 'volumePath'>;
   variables: (values: Values) => Variable[];
-  /** Variable que reciben las apps conectadas y su valor. */
+  /** Variable the connected apps receive, and its value. */
   connection: { variable: string; url: (host: string, login: Login) => string };
-  /** La cuenta principal, tal como está en las variables del servicio. */
+  /** The main account, as it appears in the service's variables. */
   admin: (env: Record<string, string>) => Login;
-  /** Crea o actualiza $NEW_USER con $NEW_PASSWORD y su base $NEW_DB. Sin esto todas las apps comparten la cuenta. */
+  /** Creates or updates $NEW_USER with $NEW_PASSWORD and its $NEW_DB database. Without it all apps share the account. */
   provision?: string;
   backup?: BackupPreset;
 }
@@ -45,7 +45,7 @@ export const SERVICES: Record<ServiceKind, Template> = {
   postgres: {
     label: 'PostgreSQL',
     versions: ['17-alpine', '18-alpine', '16-alpine'],
-    // Desde la 18 la imagen guarda cada versión en una subcarpeta.
+    // From 18 on the image keeps each version in a subfolder.
     component: (version) => ({
       name: 'db', image: 'postgres', internalPort: 5432, stopGraceSeconds: 60,
       volumePath: Number.parseInt(version) >= 18 ? '/var/lib/postgresql' : '/var/lib/postgresql/data',
@@ -60,7 +60,7 @@ export const SERVICES: Record<ServiceKind, Template> = {
       `q "select 1 from pg_roles where rolname='$NEW_USER'" | grep -q 1 || q "create role $NEW_USER login"`,
       `q "alter role $NEW_USER password '$NEW_PASSWORD'"`,
       `q "select 1 from pg_database where datname='$NEW_DB'" | grep -q 1 || q "create database $NEW_DB owner $NEW_USER"`,
-      // Sin esto cualquier cuenta podría entrar en las bases de las demás.
+      // Without this any account could get into the others' databases.
       'q "revoke connect on database $NEW_DB from public"; q "revoke connect on database \\"$POSTGRES_DB\\" from public"',
     ].join('\n'),
     backup: 'postgres',
@@ -82,7 +82,7 @@ export const SERVICES: Record<ServiceKind, Template> = {
     versions: ['7-alpine', '8-alpine'],
     component: () => ({
       name: 'cache', image: 'redis', internalPort: 6379, volumePath: '/data',
-      // Las cuentas de cada app se guardan en el volumen para sobrevivir a un reinicio.
+      // Each app's account is saved in the volume to survive a restart.
       command: `sh -c 'f=/data/users.acl; touch $f; sed -i "/^user default /d" $f; echo "user default on >$REDIS_PASSWORD ~* &* +@all" >> $f; chown redis $f; exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory-policy noeviction --aclfile $f'`,
       healthcheck: health('redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping | grep -q PONG'),
     }),
@@ -96,10 +96,10 @@ export const SERVICES: Record<ServiceKind, Template> = {
     ].join('\n'),
     backup: 'redis',
   },
-  // Sus archivos viven en el bucket S3; aquí solo su base SQLite, que admite una sola réplica.
+  // Its files live in the S3 bucket; here only its SQLite database, which allows a single replica.
   blobgate: {
     label: 'Blobgate',
-    // La administración desde el panel necesita la 0.3.0.
+    // Administering it from the panel needs 0.3.0.
     versions: ['0.3.0', '0.2.0'],
     component: () => ({ name: 'app', image: 'ghcr.io/lehenna/blobgate', internalPort: 2562, volumePath: '/data', sharedNetwork: true, stopGraceSeconds: 30 }),
     variables: (v) => [
@@ -120,7 +120,7 @@ export interface NewService {
   version: string;
   environment: Environment;
   node?: string;
-  /** Volumen con datos que ya existen; hay que dar las credenciales que ya tienen. */
+  /** Volume with existing data; the credentials it already has must be given. */
   volumeName?: string;
   user?: string;
   database?: string;
@@ -129,15 +129,15 @@ export interface NewService {
   publicUrl?: string;
 }
 
-/** Crea la app preconfigurada, o añade a la que ya hay los datos de otro entorno. */
+/** Creates the preconfigured app, or adds another environment's data to the existing one. */
 export function createService(deps: Deps, actor: User, projectId: string, input: NewService): App {
   requireRole(actor, 'admin');
   requireEnvironment(deps, input.environment);
   const template = SERVICES[input.kind];
-  if (!template.versions.includes(input.version)) throw new DomainError('invalid_config', 'Esa versión no está en el catálogo.');
-  if (input.volumeName && !input.password) throw new DomainError('value_required', 'Para reutilizar datos escribe la contraseña que ya tienen.');
-  if (input.kind === 'blobgate' && (input.masterKey?.length ?? 0) < 32) throw new DomainError('value_required', 'La clave maestra de Blobgate tiene al menos 32 caracteres.');
-  if (input.kind === 'blobgate' && (input.password?.length ?? 32) < 12) throw new DomainError('invalid_config', 'La contraseña de Blobgate tiene al menos 12 caracteres.');
+  if (!template.versions.includes(input.version)) throw new DomainError('invalid_config', 'That version is not in the catalog.');
+  if (input.volumeName && !input.password) throw new DomainError('value_required', 'To reuse data, enter the password it already has.');
+  if (input.kind === 'blobgate' && (input.masterKey?.length ?? 0) < 32) throw new DomainError('value_required', "Blobgate's master key has at least 32 characters.");
+  if (input.kind === 'blobgate' && (input.password?.length ?? 32) < 12) throw new DomainError('invalid_config', "Blobgate's password has at least 12 characters.");
 
   const component: NewComponent = {
     source: 'fixed', fixedTag: input.version, tagTemplate: '{tag}', dockerfile: 'Dockerfile', context: '.', updateOrder: 'stop-first',
@@ -146,8 +146,8 @@ export function createService(deps: Deps, actor: User, projectId: string, input:
   const existing = deps.store.apps(projectId).find((a) => a.slug === input.slug);
   if (existing) {
     const current = deps.store.components(existing.id)[0];
-    if (serviceKind(existing) !== input.kind || current?.fixedTag !== input.version) throw new DomainError('conflict', 'Ya existe una app con ese identificador.');
-    if (deps.store.envVars(current.id, input.environment).length) throw new DomainError('conflict', 'Ese servicio ya existe en este entorno.');
+    if (serviceKind(existing) !== input.kind || current?.fixedTag !== input.version) throw new DomainError('conflict', 'An app with that identifier already exists.');
+    if (deps.store.envVars(current.id, input.environment).length) throw new DomainError('conflict', 'That service already exists in this environment.');
   }
   const app = existing ?? createApp(deps, actor, projectId, { slug: input.slug, repo: `${PREFIX}${input.kind}`, components: [component] });
   const { id } = deps.store.components(app.id)[0]!;

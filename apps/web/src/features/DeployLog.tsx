@@ -1,12 +1,12 @@
 import type { DeploymentStatus } from '@deploy/contracts';
-import { Chip, Loading, LogView, Notice } from '@deploy/ui';
+import { Chip, Loading, LogView, Notice, t } from '@deploy/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.ts';
 import { parseLog } from './logs.ts';
 
 const active = (status?: DeploymentStatus) => status === 'building' || status === 'running';
 
-/** Los pasos de un despliegue y la salida de su build, en vivo mientras dura. */
+/** The steps of a deployment and its build output, live while it lasts. */
 export function DeployLog({ id }: { id: string }) {
   const [data, setData] = useState<{ log: string; status: DeploymentStatus }>();
   const [error, setError] = useState<string>();
@@ -36,7 +36,7 @@ export function DeployLog({ id }: { id: string }) {
   if (!data) return error ? <Notice tone="danger">{error}</Notice> : <Loading />;
   return (
     <>
-      {active(data.status) && <div><Chip tone="busy">{data.status === 'building' ? 'Construyendo la imagen' : 'Arrancando réplicas'}</Chip></div>}
+      {active(data.status) && <div><Chip tone="busy">{data.status === 'building' ? t('Building the image') : t('Starting replicas')}</Chip></div>}
       <LogView lines={lines} />
     </>
   );

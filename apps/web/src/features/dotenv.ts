@@ -1,4 +1,4 @@
-/** Líneas CLAVE=valor. Admite comentarios, "export" y comillas que rodean el valor. */
+/** KEY=value lines. Accepts comments, "export" and quotes around the value. */
 export function parseDotenv(text: string): { key: string; value: string }[] {
   const out = new Map<string, string>();
   for (const line of text.split(/\r?\n/)) {

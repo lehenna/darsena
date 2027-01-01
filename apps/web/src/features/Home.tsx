@@ -1,5 +1,5 @@
 import type { Member } from '@deploy/contracts';
-import { AccountMenu, Shell, type IconName } from '@deploy/ui';
+import { AccountMenu, Shell, t, type IconName } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { AppView } from './AppView.tsx';
@@ -17,7 +17,7 @@ import { ProjectView } from './ProjectView.tsx';
 import { Settings } from './Settings.tsx';
 import { ApiTokens } from './ApiTokens.tsx';
 
-/** El icono repite el nombre y el color agrupa: uso diario, infraestructura, acceso y ajustes. */
+/** The icon repeats the name and the color groups: daily use, infrastructure, access and settings. */
 const LOOK: Record<Section, { icon: IconName; hue: string }> = {
   home: { icon: 'home', hue: 'accent' }, projects: { icon: 'projects', hue: 'accent' },
   nodes: { icon: 'nodes', hue: 'ok' }, resources: { icon: 'resources', hue: 'ok' }, domains: { icon: 'domains', hue: 'ok' }, environments: { icon: 'environments', hue: 'ok' },
@@ -35,7 +35,7 @@ export function Home({ me, onSignOut }: { me: Member; onSignOut: () => void }) {
     setProjectId(project);
     setAppId(app);
   };
-  const item = (id: Section) => ({ label: PLACES[id].name, hint: PLACES[id].term, ...LOOK[id], current: section === id, onSelect: () => { setSection(id); open(); } });
+  const item = (id: Section) => ({ label: t(PLACES[id].name), hint: t(PLACES[id].term), ...LOOK[id], current: section === id, onSelect: () => { setSection(id); open(); } });
   const admin: Section[] = ['nodes', 'resources', 'domains', 'environments', 'members', 'audit', 'tokens', 'settings'];
   const pages = { nodes: <Nodes me={me} />, resources: <Resources me={me} />, domains: <Domains />, environments: <Environments />, members: <Members me={me} />, audit: <Audit />, tokens: <ApiTokens />, settings: <Settings me={me} /> };
 

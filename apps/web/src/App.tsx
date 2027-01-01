@@ -32,6 +32,6 @@ export function App() {
   if (error) return <Narrow><Notice tone="danger">{error}</Notice></Narrow>;
   if (!state) return <Narrow><Loading /></Narrow>;
   if (!state.status.initialized) return <Setup callbackUrl={state.status.callbackUrl} onDone={load} />;
-  if (!state.me) return <Login hasOwner={state.status.hasOwner} />;
+  if (!state.me) return <Login hasOwner={state.status.hasOwner} denied={state.status.denied} />;
   return <Home me={state.me} onSignOut={load} />;
 }

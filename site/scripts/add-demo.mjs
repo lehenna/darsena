@@ -1,4 +1,4 @@
-// Compila la demo del panel y la publica dentro de la web, en /demo/.
+// Builds the panel demo and publishes it inside the website, under /demo/.
 import { execSync } from 'node:child_process';
 import { cpSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

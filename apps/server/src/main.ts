@@ -16,11 +16,11 @@ if (config.webRoot) {
 }
 
 const token = issueBootstrapToken(deps);
-if (token) console.log(`Token de arranque (pégalo en ${config.publicUrl}): ${token}`);
+if (token) console.log(`Setup token (paste it at ${config.publicUrl}): ${token}`);
 
 deps.store.failInterrupted(deps.now().toISOString());
 publishCertificates(deps);
-// Crons, backups y vencimiento de copias.
+// Scheduled jobs, backups and expiry of copies.
 let ticking = false;
 setInterval(() => {
   if (ticking) return;
@@ -28,23 +28,23 @@ setInterval(() => {
   tick(deps)
     .then(() => panelTick(deps))
     .then(() => reconcilePlacement(deps))
-    .catch((error: Error) => console.error(`Tareas: ${error.message}`))
+    .catch((error: Error) => console.error(`Jobs: ${error.message}`))
     .finally(() => (ticking = false));
 }, 30_000).unref();
 
-// Imágenes sin uso desde hace una hora: se revisa cada cinco minutos.
+// Images unused for an hour: checked every five minutes.
 const unusedSince = new Map<string, number>();
 setInterval(() => {
   collectImages(deps, unusedSince)
-    .then((removed) => removed.length && console.log(`Imágenes borradas: ${removed.join(', ')}`))
-    .catch((error: Error) => console.error(`Limpieza de imágenes: ${error.message}`));
+    .then((removed) => removed.length && console.log(`Images deleted: ${removed.join(', ')}`))
+    .catch((error: Error) => console.error(`Image cleanup: ${error.message}`));
 }, 5 * 60_000).unref();
 
 setInterval(() => {
-  sweepNodes(deps).catch((error: Error) => console.error(`Limpieza en otros servidores: ${error.message}`));
+  sweepNodes(deps).catch((error: Error) => console.error(`Cleanup on other servers: ${error.message}`));
 }, 60 * 60_000).unref();
 
 serve(
   { fetch: app.fetch, hostname: config.bind, port: config.port, ...(config.tls && { createServer, serverOptions: config.tls }) },
-  () => console.log(`Panel en ${config.publicUrl} (escuchando en ${config.bind}:${config.port})`),
+  () => console.log(`Panel at ${config.publicUrl} (listening on ${config.bind}:${config.port})`),
 );

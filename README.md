@@ -11,7 +11,7 @@ A self-hosted panel to deploy your apps on Docker Swarm from GitHub releases, ov
 - GitHub sign-in with an allowlist and roles, audit log, several servers.
 - Volumes, networks and images with who uses them, and an [API](docs/api.md) with scoped tokens.
 
-The interface is in Spanish.
+The interface is in English and Spanish. It follows the browser's language, and a switch in the header changes it.
 
 ## Install
 

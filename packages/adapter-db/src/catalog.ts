@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { App, CatalogStore, Component, Deployment, EnvironmentDef, Job, JobRun, Project } from '@deploy/core';
+import { msg, type App, type CatalogStore, type Component, type Deployment, type EnvironmentDef, type Job, type JobRun, type Message, type Project } from '@deploy/core';
 
 export interface Box {
   seal(plain: string, context: string): Uint8Array;
@@ -9,6 +9,16 @@ type Row = Record<string, SQLOutputValue>;
 type Value = string | number | null | Uint8Array;
 
 const optional = (value: SQLOutputValue) => (value === null ? undefined : String(value));
+/** Messages are stored as JSON; the ones written before 1.2.0 are plain text. */
+function toMessage(value: SQLOutputValue): Message | undefined {
+  const text = optional(value);
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text) as Message;
+  } catch {
+    return text;
+  }
+}
 const toProject = (r: Row): Project => ({ id: String(r.id), slug: String(r.slug), name: String(r.name) });
 const toApp = (r: Row): App => ({ id: String(r.id), projectId: String(r.project_id), slug: String(r.slug), repo: String(r.repo) });
 const toComponent = (r: Row): Component => ({ ...JSON.parse(String(r.spec)), id: String(r.id), appId: String(r.app_id), name: String(r.name) });
@@ -26,7 +36,7 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
   const all = (sql: string, ...args: (string | number)[]) => db.prepare(sql).all(...args);
   const one = (sql: string, ...args: string[]) => db.prepare(sql).get(...args);
   const run = (sql: string, ...args: Value[]) => void db.prepare(sql).run(...args);
-  /** Inserta o actualiza por clave primaria, sin borrar la fila (no dispara cascadas). */
+  /** Inserts or updates by primary key, without deleting the row (it triggers no cascades). */
   const upsert = (table: string, keys: string[], row: Record<string, Value>) => {
     const columns = Object.keys(row);
     const updates = columns.filter((c) => !keys.includes(c)).map((c) => `${c} = excluded.${c}`);
@@ -42,13 +52,13 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
     services: JSON.parse(box.open(r.spec_enc as Uint8Array, `deployments:spec:${r.id}`)),
     envRevisions: JSON.parse(String(r.env_revisions)),
     status: String(r.status) as Deployment['status'],
-    message: optional(r.message), rollbackOf: optional(r.rollback_of),
+    message: toMessage(r.message), rollbackOf: optional(r.rollback_of),
     createdBy: String(r.created_by), createdAt: String(r.created_at), finishedAt: optional(r.finished_at),
   });
   const saveDeployment = (d: Deployment) => upsert('deployments', ['id'], {
     id: d.id, app_id: d.appId, environment: d.environment, release_tag: d.releaseTag,
     spec_enc: box.seal(JSON.stringify(d.services), `deployments:spec:${d.id}`), env_revisions: JSON.stringify(d.envRevisions),
-    status: d.status, message: d.message ?? null, rollback_of: d.rollbackOf ?? null, created_by: d.createdBy,
+    status: d.status, message: d.message ? JSON.stringify(d.message) : null, rollback_of: d.rollbackOf ?? null, created_by: d.createdBy,
     created_at: d.createdAt, finished_at: d.finishedAt ?? null,
   });
   const toJob = (r: Row): Job => ({
@@ -176,8 +186,9 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
     expiredRuns: (now) => all('SELECT * FROM job_runs WHERE expires_at <= ? AND deleted_at IS NULL AND object_path IS NOT NULL ORDER BY started_at', now).map(toRun),
 
     failInterrupted(at) {
-      run("UPDATE deployments SET status = 'failed', finished_at = ?, message = 'El panel se reinició durante el build.' WHERE status = 'building'", at);
-      run("UPDATE job_runs SET status = 'failed', finished_at = ?, log = 'El panel se reinició.' WHERE status = 'running'", at);
+      const message = JSON.stringify(msg('The panel restarted during the build.'));
+      run("UPDATE deployments SET status = 'failed', finished_at = ?, message = ? WHERE status = 'building'", at, message);
+      run("UPDATE job_runs SET status = 'failed', finished_at = ?, log = 'The panel restarted.' WHERE status = 'running'", at);
     },
   };
 }

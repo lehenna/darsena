@@ -1,4 +1,4 @@
-// El servidor solo usa createHash para iniciar sesión con GitHub, que la demo no hace.
+// The server only uses createHash to sign in with GitHub, which the demo does not do.
 export const createHash = () => {
   const hash = { update: () => hash, digest: () => 'demo' };
   return hash;

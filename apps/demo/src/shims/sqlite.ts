@@ -1,4 +1,4 @@
-// Lo que el adaptador usa de node:sqlite, sobre SQLite compilado a WebAssembly.
+// What the adapter uses from node:sqlite, on top of SQLite compiled to WebAssembly.
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
 
 let engine: SqlJsStatic;

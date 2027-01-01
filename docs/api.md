@@ -1,7 +1,7 @@
 # API
 
 Everything the panel does goes through `/api/v1`. Another application can use it with a token created under
-**Tokens de API** by an admin.
+**Passes** (API tokens) by an admin.
 
 ```sh
 curl -H "Authorization: Bearer dsn_..." http://<panel-address>:38472/api/v1/apps
@@ -33,4 +33,6 @@ The token is shown once. It can expire, can be revoked, and every change made wi
 | `POST /deployments/{id}/rollback` | Return to that deployment. |
 
 Request bodies are described by the schemas in [`packages/contracts`](../packages/contracts/src/index.ts). Errors come as
-`{ "error": { "code": "...", "message": "..." } }`.
+`{ "error": { "code": "...", "message": "...", "detail": ... } }`. `message` is in English. `detail` is the same message as
+an English template with its values apart (`{ "text": "{host} ...", "params": { "host": "..." } }`), or a plain string,
+for interfaces that translate it.

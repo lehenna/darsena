@@ -2,12 +2,13 @@ import { canSee } from './access.ts';
 import { deploy, environmentState } from './deploy.ts';
 import { DomainError, type DeploymentStatus, type Environment, type User } from './domain.ts';
 import { describeLinks } from './links.ts';
+import { msg, type Message } from './message.ts';
 import { getProject, listProjects } from './catalog.ts';
 import type { Deps } from './ports.ts';
 import { serviceKind } from './services.ts';
 import { requireEnvironment, requireRole } from './access.ts';
 
-/** "ok" en marcha · "degraded" faltan réplicas · "down" ninguna · "progress" desplegando · "failed" el último falló. */
+/** "ok" running · "degraded" replicas missing · "down" none · "progress" deploying · "failed" the last one failed. */
 export type AppState = 'ok' | 'degraded' | 'down' | 'progress' | 'failed' | 'stopped' | 'none';
 
 type BackupState = 'ok' | 'failed' | 'waiting' | 'missing';
@@ -21,7 +22,7 @@ function appState(latest: DeploymentStatus | undefined, running: number, desired
   return running ? 'degraded' : 'down';
 }
 
-/** Cómo está la copia de unos datos, por sus tareas y la última ejecución de cada una. */
+/** How the backup of some data stands, from its jobs and the last run of each. */
 function backupState(jobs: number, last: { status: string }[]): BackupState {
   if (!jobs) return 'missing';
   if (last.some((run) => run.status === 'failed')) return 'failed';
@@ -45,7 +46,7 @@ export async function overview(deps: Deps, actor: User, environment: Environment
       const components = deps.store.components(app.id);
       const configs = components.map((c) => deps.store.config(c.id, environment));
       const kind = serviceKind(app);
-      // Solo importa la copia de lo que guarda datos.
+      // Backups only matter for what stores data.
       let backup: BackupState | undefined;
       if (components.some((c) => c.volumePath)) {
         const jobs = components.flatMap((c) => deps.store.jobs({ componentId: c.id, environment })).filter((j) => j.task.type === 'backup' && j.enabled);
@@ -65,14 +66,14 @@ export async function overview(deps: Deps, actor: User, environment: Environment
   })));
 }
 
-/** Aplica de una vez lo que tiene cambios sin desplegar en un proyecto; primero los servicios. */
+/** Deploys at once everything with pending changes in a project; services first. */
 export async function deployPending(deps: Deps, actor: User, projectId: string, environment: Environment) {
   requireRole(actor, requireEnvironment(deps, environment).deployRole);
   if (requireEnvironment(deps, environment).requiresConfirm) {
-    throw new DomainError('invalid_config', 'En un entorno protegido se despliega app por app, confirmando cada una.');
+    throw new DomainError('invalid_config', 'In a protected environment apps are deployed one by one, confirming each.');
   }
   const deployed: string[] = [];
-  const skipped: { app: string; reason: string }[] = [];
+  const skipped: { app: string; reason: Message }[] = [];
   const apps = getProject(deps, actor, projectId).apps.sort((a, b) => Number(!serviceKind(a)) - Number(!serviceKind(b)));
   for (const app of apps) {
     const components = deps.store.components(app.id);
@@ -82,7 +83,7 @@ export async function deployPending(deps: Deps, actor: User, projectId: string, 
     if (serviceKind(app) && !deps.store.envVars(components[0]!.id, environment).length) continue;
     if (!state.components.some((c) => c.pending) && !(fresh && fixed) && !(state.deployments.length && !state.liveRelease)) continue;
     if (!fixed && !state.liveRelease) {
-      skipped.push({ app: app.slug, reason: 'Elige una release y despliégala desde la app la primera vez.' });
+      skipped.push({ app: app.slug, reason: msg('Choose a release and deploy it from the app the first time.') });
       continue;
     }
     try {
@@ -90,7 +91,7 @@ export async function deployPending(deps: Deps, actor: User, projectId: string, 
       deployed.push(app.slug);
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
-      skipped.push({ app: app.slug, reason: error.message });
+      skipped.push({ app: app.slug, reason: error.detail });
     }
   }
   return { deployed, skipped };
@@ -98,7 +99,7 @@ export async function deployPending(deps: Deps, actor: User, projectId: string, 
 
 const DATABASES: [RegExp, string][] = [[/postgres/, 'postgres'], [/redis|valkey/, 'redis'], [/mongo/, 'mongodb'], [/mariadb/, 'mariadb'], [/mysql/, 'mysql']];
 
-/** Mira el repositorio para proponer puerto y bases de datos en vez de preguntarlo todo. */
+/** Looks at the repository to suggest port and databases instead of asking everything. */
 export async function inspectRepo(deps: Deps, actor: User, repo: string) {
   requireRole(actor, 'admin');
   const { appId, privateKey } = deps.store.githubApp()!;
