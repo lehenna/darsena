@@ -74,7 +74,10 @@ export const setupSchema = githubAppSchema.extend({
   registryUser: optionalText,
   registryToken: optionalText,
 });
-export const registrySchema = z.object({ user: text, token: text });
+export const registrySchema = z.object({
+  name: z.string().trim().min(1, ISSUES.required).max(60), user: text, token: optionalText, isDefault: z.boolean().default(false),
+});
+export const registryAssignSchema = z.object({ registryId: z.string().max(64).optional() });
 
 export const claimSchema = z.object({ token: text });
 const appIds = z.array(z.string().max(64)).max(500);
@@ -276,7 +279,9 @@ export interface JobRun {
 export interface Job { id: string; name: string; enabled: boolean; nextRunAt: string; schedule: Schedule; task: JobTaskView; runs: JobRun[] }
 
 export interface Member { id: string; login: string; name?: string; avatarUrl?: string; role: Role; active: boolean; createdAt: string; apps?: string[] }
-export interface RegistrySettings { user?: string; hasToken: boolean }
+export interface RegistryInfo { id: string; name: string; user: string; isDefault: boolean }
+export type RegistryEntry = RegistryInfo & { usedBy: string[] };
+export interface RegistryChoice { assigned?: string; inherited?: RegistryInfo; options: RegistryInfo[] }
 export interface GitHubAppSettings { org: string; appId: number; clientId: string }
 export interface SetupStatus { initialized: boolean; hasOwner: boolean; callbackUrl: string; denied?: Message }
 export interface ApiError { error: { code: string; message: string; detail?: Message } }

@@ -324,6 +324,6 @@ test('only a super admin changes the GitHub App, and only with credentials GitHu
   assert.equal(deps.store.githubApp()!.clientSecret, 'shh');
   assert.equal((await owner('PUT', '/settings/github', next)).status, 204);
   assert.equal(deps.store.githubApp()!.clientSecret, 'new');
-  assert.equal(deps.store.githubApp()!.registryToken, 'ghcr');
+  assert.deepEqual(deps.store.registryTokens().map((r) => [r.token, r.isDefault]), [['ghcr', true]]);
   assert.deepEqual(await (await owner('GET', '/settings/github')).json(), { org: 'acme', appId: 7, clientId: 'Iv1.test' });
 });

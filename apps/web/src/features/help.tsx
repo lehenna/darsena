@@ -38,7 +38,7 @@ const TOPICS = {
   vars: {
     title: msg('Secret or shared?'),
     body: [msg('A secret one is stored encrypted and never shown again: use it for passwords and tokens. A shared one can be seen and edited.'),
-      msg('Build variables are used when building the image and stay written in it: never put secrets there.')],
+      msg('Build variables are used when building the image. A shared one stays written in it; a secret one is only mounted while building.')],
     links: [LINKS.env],
   },
   jobs: {

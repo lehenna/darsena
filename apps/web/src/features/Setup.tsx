@@ -33,7 +33,7 @@ export function Setup({ callbackUrl, onDone }: { callbackUrl: string; onDone: ()
           <More summary={t('Optional: webhooks and image registry')}>
             <SecretField name="webhookSecret" label="Webhook secret" hint={t('You can leave it empty: it is not used today.')} />
             <TextField name="registryUser" label={t('GHCR user')} />
-            <SecretField name="registryToken" label={t('GHCR token')} hint={t('Classic PAT with read:packages, for private images.')} />
+            <SecretField name="registryToken" label={t('GHCR token')} hint={t('Classic PAT with read:packages and write:packages, to pull private images and publish the ones built.')} />
           </More>
           {error && <Notice tone="danger">{error}</Notice>}
           <Button intent="primary" submit loading={busy}>{t('Save and continue')}</Button>

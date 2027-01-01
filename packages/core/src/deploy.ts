@@ -1,5 +1,6 @@
 import { confirmAction, requireApp, requireEnvironment, requireRole } from './access.ts';
 import { DomainError, splitCommand, type App, type Component, type Deployment, type Environment, type EnvVar, type RegistryAuth, type ServiceSpec, type User } from './domain.ts';
+import { registryAuth } from './registries.ts';
 import { certificateFor, domainFor } from './domains.ts';
 import { backupBeforeDeploy, backupsBeforeDeploy } from './jobs.ts';
 import { connectionsFor, serviceAlias, serviceNetwork } from './links.ts';
@@ -19,11 +20,6 @@ export function githubApp({ store }: Deps) {
   if (!value) throw new DomainError('not_initialized', 'The initial setup is not complete.');
   return value;
 }
-export function registryAuth(deps: Deps): RegistryAuth | undefined {
-  const { registryUser, registryToken } = githubApp(deps);
-  return registryUser && registryToken ? { username: registryUser, password: registryToken } : undefined;
-}
-
 /** Docker limits service names to 63 characters. */
 export function serviceName(deps: Deps, parts: string[]) {
   const full = parts.join('_');
@@ -41,7 +37,7 @@ interface PendingBuild { componentIds: string[]; request: Omit<BuildRequest, 'gi
 async function plan(deps: Deps, app: App, projectSlug: string, environment: Environment, releaseTag: string | undefined) {
   const { store, github, registry } = deps;
   const { appId, privateKey } = githubApp(deps);
-  const auth = registryAuth(deps);
+  const auth = registryAuth(deps, app.id);
   const fromRepo = !!app.composeFile;
   if (!releaseTag && (fromRepo || store.components(app.id).some((c) => c.source !== 'fixed'))) throw new DomainError('invalid_config', 'Choose a release.');
   // With a compose file the release itself says which components there are.
@@ -247,7 +243,7 @@ export async function refresh(deps: Deps, deployment: Deployment): Promise<Deplo
 }
 
 async function apply(deps: Deps, deployment: Deployment) {
-  const auth = registryAuth(deps);
+  const auth = registryAuth(deps, deployment.appId);
   const log = (text: string) => record(deps, deployment.id, text);
   // Two services over the same data corrupt it; a mistyped name would start empty.
   const live = deps.store.deployments(deployment.appId, deployment.environment, 20).find((d) => d.status === 'succeeded');
@@ -301,7 +297,7 @@ let queue: Promise<unknown> = Promise.resolve();
 async function prepareAndApply(deps: Deps, deployment: Deployment, repo: string, builds: PendingBuild[]) {
   const { store, builder, registry, github, now } = deps;
   const { appId, privateKey } = githubApp(deps);
-  const auth = registryAuth(deps);
+  const auth = registryAuth(deps, deployment.appId);
   let secrets = auth ? [auth.password] : [];
   const { write: onLog, flush } = recorder(deps, deployment.id, () => secrets);
   const cacheFrom = [...new Set(builds.map((b) => b.request.image))];

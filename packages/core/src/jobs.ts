@@ -1,5 +1,5 @@
 import { confirmAction, requireComponent, requireEnvironment, requireRole } from './access.ts';
-import { registryAuth } from './deploy.ts';
+import { registryAuth } from './registries.ts';
 import {
   DomainError, milliseconds, type BackupPreset, type Environment, type Job, type JobRun, type JobTask, type Schedule, type User,
 } from './domain.ts';
@@ -136,7 +136,7 @@ export function sidecar(deps: Deps, componentId: string, environment: Environmen
     service,
     base: {
       image: service.image, env: { ...service.env, HOST: service.network.alias }, network: service.network.name,
-      networks: service.networks?.map((n) => n.name), auth: registryAuth(deps),
+      networks: service.networks?.map((n) => n.name), auth: registryAuth(deps, appId),
     },
   };
 }

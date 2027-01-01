@@ -2,6 +2,7 @@ export * from './message.ts';
 export * from './domain.ts';
 export * from './ports.ts';
 export * from './setup.ts';
+export * from './registries.ts';
 export * from './auth.ts';
 export * from './apiTokens.ts';
 export * from './blobgate.ts';

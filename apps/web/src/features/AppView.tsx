@@ -3,6 +3,7 @@ import { Chips, Loading, Notice, PageHeader, SelectField, t, Tabs } from '@deplo
 import { useState } from 'react';
 import { ConfigTab } from './ConfigTab.tsx';
 import { DeployTab } from './DeployTab.tsx';
+import { RegistrySelect } from './Registries.tsx';
 import { JobsTab } from './JobsTab.tsx';
 import { LogsTab } from './LogsTab.tsx';
 import { ConnectionsTab } from './ConnectionsTab.tsx';
@@ -49,6 +50,7 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
         <SelectField name="component" label={t('Component')} defaultValue={component.id} onChange={setComponentId}
           options={data.components.map((c) => ({ value: c.id, label: c.name }))} />
       )}
+      {section === 'deploy' && admin && <RegistrySelect path={`/apps/${data.id}/registry`} />}
       {section === 'deploy' && (
         <DeployTab key={environment.slug} app={data} environment={environment} phrase={phrase}
           canDeploy={admin || (operate && environment.deployRole === 'deployer')} canReadLog={operate} />

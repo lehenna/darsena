@@ -2,13 +2,13 @@ import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import {
   appSchema, composeAppSchema, githubAppSchema, requirementSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
-  blobgateAccessSchema, resourceKindSchema, resourceNameSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
+  blobgateAccessSchema, resourceKindSchema, resourceNameSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, registryAssignSchema, restartSchema,
 } from '@deploy/contracts';
 import {
   addComponent, githubAppSettings, replaceGitHubApp, listRequirements, meetRequirement, createComposeApp, getSharedEnv, importData, patchSharedEnv, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
-  createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
-  updateConfig, updateRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
+  createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, listRegistries, deleteRegistry, registryChoice, assignRegistry, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
+  updateConfig, saveRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
 } from '@deploy/core';
 
 type Api = Hono<{ Variables: { user: User } }>;
@@ -50,12 +50,21 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
     await replaceGitHubApp(deps, c.get('user'), await body(c, githubAppSchema));
     return c.body(null, 204);
   });
-  api.get('/settings/registry', (c) => c.json(registrySettings(deps, c.get('user'))));
-  api.put('/settings/registry', async (c) => {
-    const { user, token } = await body(c, registrySchema);
-    updateRegistry(deps, c.get('user'), user, token);
+  api.get('/settings/registries', (c) => c.json(listRegistries(deps, c.get('user'))));
+  api.post('/settings/registries', async (c) => c.json(await saveRegistry(deps, c.get('user'), await body(c, registrySchema)), 201));
+  api.put('/settings/registries/:id', async (c) => c.json(await saveRegistry(deps, c.get('user'), await body(c, registrySchema), c.req.param('id'))));
+  api.delete('/settings/registries/:id', (c) => {
+    deleteRegistry(deps, c.get('user'), c.req.param('id'));
     return c.body(null, 204);
   });
+  for (const [kind, base] of [['project', 'projects'], ['app', 'apps']] as const) {
+    api.get(`/${base}/:id/registry`, (c) => c.json(registryChoice(deps, c.get('user'), kind, c.req.param('id'))));
+    api.put(`/${base}/:id/registry`, async (c) => {
+      const { registryId } = await body(c, registryAssignSchema);
+      assignRegistry(deps, c.get('user'), kind, c.req.param('id'), registryId || undefined);
+      return c.body(null, 204);
+    });
+  }
 
   api.get('/audit', (c) => c.json(auditLog(deps, c.get('user'))));
   api.get('/settings/panel-backup', (c) => c.json(panelBackupSettings(deps, c.get('user'))));
