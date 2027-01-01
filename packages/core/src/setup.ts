@@ -64,14 +64,3 @@ export async function replaceGitHubApp(deps: Deps, actor: User, app: GitHubApp):
   deps.store.audit(deps.now().toISOString(), actor.id, 'settings.github', app.org);
 }
 
-export function registrySettings({ store }: Deps, actor: User) {
-  requireRole(actor, 'admin');
-  const app = store.githubApp();
-  return { user: app?.registryUser, hasToken: Boolean(app?.registryToken) };
-}
-
-export function updateRegistry({ store, now }: Deps, actor: User, user: string, token: string) {
-  requireRole(actor, 'super_admin');
-  store.saveRegistry(user, token);
-  store.audit(now().toISOString(), actor.id, 'settings.registry', user);
-}

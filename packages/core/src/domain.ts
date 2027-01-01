@@ -28,6 +28,8 @@ export interface GitHubAppPublic {
   registryUser?: string;
 }
 export type GitHubApp = GitHubAppPublic & GitHubAppSecrets;
+/** A named GHCR credential: which images it reaches is decided by the token itself. */
+export interface RegistryToken { id: string; name: string; user: string; token: string; isDefault: boolean }
 
 export interface GitHubIdentity {
   id: number;

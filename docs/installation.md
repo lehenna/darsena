@@ -44,3 +44,12 @@ Register each domain under *Domains* and choose its certificate:
 
 Run the installer again and choose *Uninstall*. It removes the panel; the apps it deployed keep running, and the data
 volume and the master key are kept.
+
+## Image registry tokens
+
+Under *Settings*, add one or more GHCR tokens (classic PAT with `read:packages` and `write:packages`). GHCR checks each
+one before it is saved, and it is never shown again. One is the default; a project or an app can choose another: the
+project view and the app's *Deploy* tab have the selector. The app's choice wins over its project's.
+
+Variables can be pasted as `KEY=value` lines (*Import .env*): each one is reviewed and marked as secret or not before
+saving.

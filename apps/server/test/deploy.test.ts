@@ -10,7 +10,7 @@ import { sqliteStore } from '@deploy/adapter-db';
 import { demux, serviceBody } from '../../../packages/adapter-docker/src/index.ts';
 import {
   collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, deploymentLog, serviceLogs, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
-  createComposeApp, renewCertificates, importData, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
+  createComposeApp, renewCertificates, importData, assignRegistry, deleteRegistry, listRegistries, registryAuth, registryChoice, saveRegistry, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
 } from '@deploy/core';
 import { fakeInfra } from '@deploy/adapter-memory';
 import { certificateFiles } from '../src/certificates.ts';
@@ -472,4 +472,32 @@ test('a database of the compose file is connected to the project service of that
 
   await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
   assert.match(infra.services.get('shop_app_api_quality')!.env.DATABASE_URL!, /^postgres:\/\//);
+});
+
+test('an app takes its images with its own token, its project one or the default one', async () => {
+  const { deps, admin, app } = setup({ source: 'build' });
+  const owner = { ...admin, role: 'super_admin' as const };
+  const add = (name: string, token: string) => saveRegistry(deps, owner, { name, user: name, token, isDefault: false });
+  const used = () => registryAuth(deps, app.id)?.username;
+  const projectId = deps.store.app(app.id)!.projectId;
+  for (const existing of deps.store.registryTokens()) deps.store.deleteRegistryToken(existing.id);
+  assert.equal(used(), undefined);
+
+  await assert.rejects(add('bad', 'rejected'), /rejected that user and token/);
+  const main = await add('main', 'one');
+  const project = await add('project', 'two');
+  const own = await add('own', 'three');
+  assert.equal(main.isDefault, true);
+  assert.ok(!JSON.stringify(listRegistries(deps, owner)).includes('three'));
+  assert.equal(used(), 'main');
+  assignRegistry(deps, owner, 'project', projectId, project.id);
+  assert.equal(used(), 'project');
+  assert.equal(registryChoice(deps, owner, 'app', app.id).inherited!.name, 'project');
+  assignRegistry(deps, owner, 'app', app.id, own.id);
+  assert.equal(used(), 'own');
+  deleteRegistry(deps, owner, own.id);
+  assert.equal(used(), 'project');
+  deleteRegistry(deps, owner, main.id);
+  assignRegistry(deps, owner, 'project', projectId, undefined);
+  assert.equal(used(), 'project', 'another token becomes the default');
 });

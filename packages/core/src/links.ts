@@ -1,6 +1,7 @@
 import { blobgateAccess, provisionSpace, removeSpaceUser } from './blobgate.ts';
 import { canSee, requireApp, requireComponent, requireEnvironment, requireRole } from './access.ts';
-import { registryAuth, refresh } from './deploy.ts';
+import { refresh } from './deploy.ts';
+import { registryAuth } from './registries.ts';
 import { DomainError, type Environment, type Link, type ServiceSpec, type User } from './domain.ts';
 import type { Deps } from './ports.ts';
 import { SERVICES, serviceKind, type Login } from './services.ts';
@@ -93,7 +94,7 @@ export async function connect(deps: Deps, actor: User, input: NewLink) {
     const name = accountName(deps, [project.slug, app.slug]);
     account = same?.account ?? { user: name, database: name, password: deps.tokens.random() };
     const result = await deps.runner.command({
-      image: spec.image, network: spec.network.name, auth: registryAuth(deps), command: service.template.provision,
+      image: spec.image, network: spec.network.name, auth: registryAuth(deps, service.app.id), command: service.template.provision,
       env: { ...spec.env, HOST: spec.network.alias, NEW_USER: account.user, NEW_DB: account.database, NEW_PASSWORD: account.password },
     });
     if (!result.ok) throw new DomainError('docker_error', 'Could not create the user: {log}', { log: result.log.replaceAll(account.password, '***').slice(-300) });

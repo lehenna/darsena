@@ -1,4 +1,4 @@
-import { DomainError, type Registry } from '@deploy/core';
+import { DomainError, type Registry, type RegistryAuth } from '@deploy/core';
 
 const ACCEPT = [
   'application/vnd.oci.image.index.v1+json',
@@ -22,15 +22,22 @@ function locate(image: string, ghcr: string, hub: { auth: string; api: string })
 export function ghcrRegistry(url?: string): Registry {
   const ghcr = url ?? 'https://ghcr.io';
   const hub = { auth: url ?? 'https://auth.docker.io', api: url ?? 'https://registry-1.docker.io' };
+  const request = (input: string, init: RequestInit) =>
+    fetch(input, { ...init, signal: AbortSignal.timeout(10_000) }).catch(() => {
+      throw new DomainError('github_error', 'Could not connect to the registry.');
+    });
+  const basicAuth = (auth: RegistryAuth) => ({ authorization: `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString('base64')}` });
+
   return {
+    async check(auth) {
+      const response = await request(`${ghcr}/token?service=ghcr.io`, { headers: basicAuth(auth) });
+      if (response.ok) return true;
+      if (response.status === 401 || response.status === 403) return false;
+      throw new DomainError('github_error', 'Could not connect to the registry.');
+    },
     async digest(image, tag, auth) {
       const { token: tokenUrl, api, repository, credentials } = locate(image, ghcr, hub);
-      const request = (input: string, init: RequestInit) =>
-        fetch(input, { ...init, signal: AbortSignal.timeout(10_000) }).catch(() => {
-          throw new DomainError('github_error', 'Could not connect to the registry.');
-        });
-
-      const basic: Record<string, string> = auth && credentials ? { authorization: `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString('base64')}` } : {};
+      const basic: Record<string, string> = auth && credentials ? basicAuth(auth) : {};
       const tokenResponse = await request(`${tokenUrl}&scope=repository:${repository}:pull`, { headers: basic });
       if (!tokenResponse.ok) throw new DomainError('github_error', 'The registry rejected the credentials. Check the GHCR token.');
       const { token } = (await tokenResponse.json()) as { token: string };

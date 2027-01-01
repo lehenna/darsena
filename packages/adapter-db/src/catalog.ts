@@ -114,7 +114,7 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
       const row = one('SELECT * FROM projects WHERE id = ?', id);
       return row && toProject(row);
     },
-    insertProject: (p) => run('INSERT INTO projects VALUES (?, ?, ?)', p.id, p.slug, p.name),
+    insertProject: (p) => run('INSERT INTO projects (id, slug, name) VALUES (?, ?, ?)', p.id, p.slug, p.name),
     deleteProject: (id) => run('DELETE FROM projects WHERE id = ?', id),
 
     apps: (projectId) => all('SELECT * FROM apps WHERE project_id = ? ORDER BY slug', projectId).map(toApp),
@@ -122,7 +122,7 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
       const row = one('SELECT * FROM apps WHERE id = ?', id);
       return row && toApp(row);
     },
-    insertApp: (a) => run('INSERT INTO apps VALUES (?, ?, ?, ?, ?)', a.id, a.projectId, a.slug, a.repo, a.composeFile ?? null),
+    insertApp: (a) => run('INSERT INTO apps (id, project_id, slug, repo, compose_file) VALUES (?, ?, ?, ?, ?)', a.id, a.projectId, a.slug, a.repo, a.composeFile ?? null),
     deleteApp: (id) => run('DELETE FROM apps WHERE id = ?', id),
 
     components: (appId) => all('SELECT * FROM components WHERE app_id = ? ORDER BY name', appId).map(toComponent),

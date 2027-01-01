@@ -49,6 +49,8 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
 
   const one = (sql: string, ...args: (string | number)[]) => db.prepare(sql).get(...args);
   const run = (sql: string, ...args: (string | number | null | Uint8Array)[]) => void db.prepare(sql).run(...args);
+  const owners = { project: 'projects', app: 'apps' } as const;
+  const sealToken = (id: string, token: string) => box.seal(token, `registry_tokens:${id}`);
   const user = (sql: string, ...args: (string | number)[]) => {
     const row = one(sql, ...args);
     return row && toUser(row);
@@ -56,6 +58,17 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
   const context = (column: string) => `github_app:${column}:1`;
   const seal = (column: string, value: string | undefined) => (value ? box.seal(value, context(column)) : null);
   const open = (row: Row, column: string) => (row[column] ? box.open(row[column] as Uint8Array, context(column)) : undefined);
+
+  /** The single account of earlier versions, and of the setup wizard, becomes the default token. */
+  const adoptRegistry = () => {
+    const row = one('SELECT registry_user, registry_token_enc FROM github_app WHERE registry_token_enc IS NOT NULL');
+    if (!row?.registry_user) return;
+    const id = 'first';
+    run('INSERT OR REPLACE INTO registry_tokens VALUES (?, ?, ?, ?, 1)',
+      id, String(row.registry_user), String(row.registry_user), sealToken(id, open(row, 'registry_token_enc')!));
+    run('UPDATE github_app SET registry_user = NULL, registry_token_enc = NULL');
+  };
+  transaction(adoptRegistry);
 
   return {
     ...catalogStore(db, box),
@@ -93,6 +106,7 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
         seal('registry_token_enc', app.registryToken),
       );
       run('INSERT INTO instance VALUES (1, ?)', new Date().toISOString());
+      adoptRegistry();
     },
     replaceGitHubApp(app) {
       run(
@@ -116,8 +130,22 @@ export function sqliteStore(path: string, box: Box): Store & { close(): void; sn
         registryToken: open(row, 'registry_token_enc'),
       };
     },
-    saveRegistry: (user, token) => run('UPDATE github_app SET registry_user = ?, registry_token_enc = ?', user, seal('registry_token_enc', token)),
-    reset: () => transaction(() => db.exec('DELETE FROM sessions; DELETE FROM users; DELETE FROM github_app; DELETE FROM instance; DELETE FROM bootstrap_token;')),
+    registryTokens: () => db.prepare('SELECT * FROM registry_tokens ORDER BY name').all().map((r) => ({
+      id: String(r.id), name: String(r.name), user: String(r.user), isDefault: r.is_default === 1,
+      token: box.open(r.token_enc as Uint8Array, `registry_tokens:${r.id}`),
+    })),
+    saveRegistryToken: (t) => run(
+      `INSERT INTO registry_tokens VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET
+        name = excluded.name, user = excluded.user, token_enc = excluded.token_enc, is_default = excluded.is_default`,
+      t.id, t.name, t.user, sealToken(t.id, t.token), Number(t.isDefault),
+    ),
+    deleteRegistryToken: (id) => run('DELETE FROM registry_tokens WHERE id = ?', id),
+    assignedRegistry(kind, id) {
+      const row = one(`SELECT registry_id FROM ${owners[kind]} WHERE id = ?`, id);
+      return row?.registry_id ? String(row.registry_id) : undefined;
+    },
+    assignRegistry: (kind, id, registryId) => run(`UPDATE ${owners[kind]} SET registry_id = ? WHERE id = ?`, registryId ?? null, id),
+    reset: () => transaction(() => db.exec('DELETE FROM sessions; DELETE FROM users; DELETE FROM github_app; DELETE FROM registry_tokens; DELETE FROM instance; DELETE FROM bootstrap_token;')),
 
     bootstrapHash: () => one('SELECT token_hash FROM bootstrap_token')?.token_hash as string | undefined,
     setBootstrapHash(hash) {

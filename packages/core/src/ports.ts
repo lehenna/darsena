@@ -2,7 +2,7 @@ import type { Message } from './message.ts';
 import type {
   ApiToken, BlobgateAccess,
   App, Component, ComponentConfig, Deployment, Domain, Environment, EnvironmentDef, EnvVar, GitHubApp, GitHubIdentity, Job,
-  JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, CertificatePair, ServiceSpec, ServiceStatus, User,
+  JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, CertificatePair, RegistryToken, ServiceSpec, ServiceStatus, User,
 } from './domain.ts';
 
 export interface CatalogStore {
@@ -99,6 +99,8 @@ export interface Orchestrator {
 export interface Registry {
   /** Digest of `image:tag`, or undefined if it is not published. */
   digest(image: string, tag: string, auth?: RegistryAuth): Promise<string | undefined>;
+  /** Whether the registry accepts those credentials. */
+  check(auth: RegistryAuth): Promise<boolean>;
 }
 
 export interface BuildRequest {
@@ -153,7 +155,12 @@ export interface Store extends CatalogStore {
   /** Swaps the configured GitHub App; the registry account stays. */
   replaceGitHubApp(app: GitHubApp): void;
   githubApp(): GitHubApp | undefined;
-  saveRegistry(user: string, token: string): void;
+  registryTokens(): RegistryToken[];
+  saveRegistryToken(token: RegistryToken): void;
+  deleteRegistryToken(id: string): void;
+  /** The token chosen for a project or an app, if any. */
+  assignedRegistry(kind: 'project' | 'app', id: string): string | undefined;
+  assignRegistry(kind: 'project' | 'app', id: string, registryId: string | undefined): void;
   reset(): void;
 
   bootstrapHash(): string | undefined;

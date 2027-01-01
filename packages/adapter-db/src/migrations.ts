@@ -178,4 +178,11 @@ export const migrations: string[] = [
   DROP TABLE domains;
   ALTER TABLE domains_new RENAME TO domains;
   `,
+  `
+  CREATE TABLE registry_tokens (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, user TEXT NOT NULL, token_enc BLOB NOT NULL, is_default INTEGER NOT NULL
+  );
+  ALTER TABLE projects ADD COLUMN registry_id TEXT REFERENCES registry_tokens(id) ON DELETE SET NULL;
+  ALTER TABLE apps ADD COLUMN registry_id TEXT REFERENCES registry_tokens(id) ON DELETE SET NULL;
+  `,
 ];

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../api.ts';
 import { PLACES } from './glossary.ts';
 import { Add } from './Add.tsx';
+import { RegistrySelect } from './Registries.tsx';
 import { ConfirmAction } from './ConfirmAction.tsx';
 import { KIND_LABEL, StatusChips } from './status.tsx';
 import { useLoad } from './useLoad.ts';
@@ -32,6 +33,7 @@ export function ProjectView({ id, canEdit, onBack, onOpen }: { id: string; canEd
           <Apps key={environment} projectId={id} environment={environment} onOpen={onOpen} />
         </>
       )}
+      {canEdit && <RegistrySelect path={`/projects/${id}/registry`} />}
       {adding && <Add projectId={id} onClose={() => setAdding(false)} onCreated={(_, app) => onOpen(app)} />}
       {deleting && (
         <ConfirmAction onClose={() => setDeleting(false)} action={{
