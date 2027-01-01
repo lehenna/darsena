@@ -1,11 +1,11 @@
 import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import {
-  appSchema, composeAppSchema, requirementSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
+  appSchema, composeAppSchema, githubAppSchema, requirementSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
   blobgateAccessSchema, resourceKindSchema, resourceNameSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
 } from '@deploy/contracts';
 import {
-  addComponent, listRequirements, meetRequirement, createComposeApp, getSharedEnv, importData, patchSharedEnv, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
+  addComponent, githubAppSettings, replaceGitHubApp, listRequirements, meetRequirement, createComposeApp, getSharedEnv, importData, patchSharedEnv, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
   createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
   updateConfig, updateRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
@@ -45,6 +45,11 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
     return c.body(null, 204);
   });
 
+  api.get('/settings/github', (c) => c.json(githubAppSettings(deps, c.get('user'))));
+  api.put('/settings/github', async (c) => {
+    await replaceGitHubApp(deps, c.get('user'), await body(c, githubAppSchema));
+    return c.body(null, 204);
+  });
   api.get('/settings/registry', (c) => c.json(registrySettings(deps, c.get('user'))));
   api.put('/settings/registry', async (c) => {
     const { user, token } = await body(c, registrySchema);

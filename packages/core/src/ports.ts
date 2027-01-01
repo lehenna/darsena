@@ -148,6 +148,8 @@ export interface Store extends CatalogStore {
   transaction<T>(work: () => T): T;
   isInitialized(): boolean;
   saveInstallation(app: GitHubApp): void;
+  /** Swaps the configured GitHub App; the registry account stays. */
+  replaceGitHubApp(app: GitHubApp): void;
   githubApp(): GitHubApp | undefined;
   saveRegistry(user: string, token: string): void;
   reset(): void;
@@ -195,6 +197,8 @@ export interface Tokens {
 export interface GitHubGateway {
   /** Checks the App ID and private key against GitHub. */
   describeApp(appId: number, privateKey: string): Promise<{ owner: string; clientId: string }>;
+  /** Whether GitHub accepts that client secret; without it nobody could sign in. */
+  checkSecret(clientId: string, clientSecret: string): Promise<boolean>;
   authorizeUrl(input: { clientId: string; redirectUri: string; state: string; challenge: string }): string;
   identify(input: { clientId: string; clientSecret: string; code: string; verifier: string; redirectUri: string }): Promise<GitHubIdentity>;
   userByLogin(login: string): Promise<GitHubIdentity | undefined>;

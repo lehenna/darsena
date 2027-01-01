@@ -61,14 +61,16 @@ export const roleSchema = z.enum(['viewer', 'deployer', 'admin', 'super_admin'])
 const text = z.string().trim().min(1, ISSUES.required).max(200);
 const optionalText = z.string().trim().max(500).optional().transform((value) => value || undefined);
 
-export const setupSchema = z.object({
-  token: text,
+export const githubAppSchema = z.object({
   org: text,
   appId: z.coerce.number().int().positive(ISSUES.appId),
   clientId: text,
   clientSecret: text,
   privateKey: z.string().trim().min(1, ISSUES.required).max(10_000),
   webhookSecret: optionalText,
+});
+export const setupSchema = githubAppSchema.extend({
+  token: text,
   registryUser: optionalText,
   registryToken: optionalText,
 });
@@ -273,6 +275,7 @@ export interface Job { id: string; name: string; enabled: boolean; nextRunAt: st
 
 export interface Member { id: string; login: string; name?: string; avatarUrl?: string; role: Role; active: boolean; createdAt: string; apps?: string[] }
 export interface RegistrySettings { user?: string; hasToken: boolean }
+export interface GitHubAppSettings { org: string; appId: number; clientId: string }
 export interface SetupStatus { initialized: boolean; hasOwner: boolean; callbackUrl: string; denied?: Message }
 export interface ApiError { error: { code: string; message: string; detail?: Message } }
 export interface ClusterNode {

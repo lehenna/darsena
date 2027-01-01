@@ -30,6 +30,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISO
 const github: Deps['github'] = {
   describeApp: async () => ({ owner: 'harbor', clientId: 'Iv1.demo' }),
   authorizeUrl: () => './',
+  checkSecret: async () => true,
   identify: async () => OWNER,
   userByLogin: async (login) => person(login),
   repos: async () => REPOS.map((fullName) => ({ fullName, private: true })),
