@@ -4,6 +4,7 @@
  */
 import { addMessages, setLocale, translate } from '@sillarui/core';
 import { msg, render, type Message, type Param } from '@deploy/contracts';
+import { useSyncExternalStore } from 'react';
 
 export const LANGUAGES = [{ code: 'en', name: 'English' }, { code: 'es', name: 'Español' }] as const;
 export type Language = (typeof LANGUAGES)[number]['code'];
@@ -18,19 +19,34 @@ function preferred(): Language {
   return globalThis.navigator?.languages?.map((tag) => tag.split('-')[0]).find(known) ?? 'en';
 }
 
-export const language = preferred();
+export let language = preferred();
+const listeners = new Set<() => void>();
 
 export function initLanguage(dictionaries: Dictionaries) {
   for (const [code, entries] of Object.entries(dictionaries)) addMessages(code, entries);
+  apply();
+}
+
+function apply() {
   setLocale(language);
   document.documentElement.lang = language;
 }
 
-/** Texts are translated while the page renders, so a change of language reloads it. */
+/** Calls the listener after every change of language; returns how to stop. */
+export function onLanguageChange(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 export function chooseLanguage(code: Language) {
   globalThis.localStorage?.setItem(KEY, code);
-  location.reload();
+  language = code;
+  apply();
+  listeners.forEach((listener) => listener());
 }
+
+/** Texts are translated while rendering: whoever renders the app calls this to repaint it in place. */
+export const useLanguage = () => useSyncExternalStore(onLanguageChange, () => language);
 
 export function t(message: Message, params?: Record<string, Param>): string;
 export function t(message: Message | undefined): string | undefined;
