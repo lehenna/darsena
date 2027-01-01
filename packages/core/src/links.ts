@@ -87,8 +87,10 @@ export async function connect(deps: Deps, actor: User, input: NewLink) {
     if (live?.status !== 'succeeded') throw new DomainError('conflict', "Deploy {service} first: this app's user has to be created in it.", { service: service.name });
     const spec: ServiceSpec = live.services[0]!;
     const project = deps.store.project(app.projectId)!;
-    const same = links.find((l) => l.componentId === component.id && l.environment === input.environment && l.serviceAppId === service.app.id && l.account);
-    const name = accountName(deps, [project.slug, app.slug, component.name]);
+    // The components of an app share its user and database.
+    const siblings = new Set(deps.store.components(app.id).map((c) => c.id));
+    const same = links.find((l) => siblings.has(l.componentId) && l.environment === input.environment && l.serviceAppId === service.app.id && l.account);
+    const name = accountName(deps, [project.slug, app.slug]);
     account = same?.account ?? { user: name, database: name, password: deps.tokens.random() };
     const result = await deps.runner.command({
       image: spec.image, network: spec.network.name, auth: registryAuth(deps), command: service.template.provision,

@@ -18,4 +18,8 @@ export * from './panel.ts';
 export * from './nodes.ts';
 export * from './services.ts';
 export * from './links.ts';
+export * from './imports.ts';
+export * from './manifest.ts';
+export * from './revision.ts';
+export * from './requirements.ts';
 export * from './overview.ts';

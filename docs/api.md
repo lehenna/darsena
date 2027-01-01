@@ -30,6 +30,11 @@ The token is shown once. It can expire, can be revoked, and every change made wi
 | `GET /deployments/{id}/log` | Steps of a deploy or build. |
 | `POST /apps/{id}/{environment}/deployments` | Deploy a release. |
 | `POST /apps/{id}/{environment}/restart` | Restart. |
+| `POST /projects/{id}/compose-apps` | Create an app from a repository's compose file: `slug`, `repo`, `composeFile`. |
+| `GET /apps/{id}/{environment}/requirements` | Databases the compose file needs. |
+| `POST /apps/{id}/{environment}/requirements/{service}` | Connect one: `account` is `own` or `admin`. |
+| `GET`, `PATCH /apps/{id}/{environment}/env` | Variables shared by every component. |
+| `POST /apps/{id}/{environment}/import?confirm=project/app` | Load a dump into a database; the file is the body. |
 | `POST /deployments/{id}/rollback` | Return to that deployment. |
 
 Request bodies are described by the schemas in [`packages/contracts`](../packages/contracts/src/index.ts). Errors come as

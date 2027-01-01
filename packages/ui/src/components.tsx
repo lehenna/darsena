@@ -54,6 +54,7 @@ export function Button(props: {
 export const TextField = ({ defaultValue, ...p }: Field) => <Input {...p} defaultValue={defaultValue} autoComplete="off" />;
 export const SecretField = (p: Field) => <PasswordInput {...p} autoComplete="off" />;
 export const TextArea = (p: Field) => <Textarea {...p} rows={6} spellCheck={false} />;
+export const FileField = (p: Field) => <Input {...p} type="file" />;
 
 export const SelectField = (p: Field & { options: { value: string; label: string }[]; onChange?: (value: string) => void }) => (
   <Select key={p.defaultValue} name={p.name} label={p.label} hint={p.hint} options={p.options}

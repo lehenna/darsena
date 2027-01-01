@@ -28,6 +28,8 @@ export const ISSUES = {
   appName: 'Invalid app name',
   folder: 'Invalid folder',
   date: 'Invalid date',
+  stage: 'Invalid stage name',
+  hostname: 'Invalid host name',
   passphrase: 'At least 12 characters',
   user: 'User: lowercase letters, numbers and _',
   database: 'Invalid database name',
@@ -117,6 +119,22 @@ export const componentSchema = z.object({
     path: z.string().trim().max(200).regex(/^\/(?!.*\.\.)[\w./-]+$/, ISSUES.absolutePath),
     content: z.string().min(1, ISSUES.required).max(32_768),
   })).max(5).default([]),
+  target: z.string().trim().max(60).regex(/^\w[\w.-]*$/, ISSUES.stage).optional(),
+  buildArgs: z.record(z.string().regex(/^[A-Za-z_]\w*$/, ISSUES.variable), z.string().max(4000)).optional(),
+  defaults: z.record(z.string().regex(/^[A-Za-z_]\w*$/, ISSUES.variable), z.string().max(4000)).optional(),
+  hostname: z.string().trim().max(63).regex(/^(?:[A-Za-z0-9-]|\{\{\.(?:Task\.Slot|Service\.Name|Node\.Hostname)\}\})+$/, ISSUES.hostname).optional().or(z.literal('').transform(() => undefined)),
+  releaseCommand: z.string().trim().max(1000).optional().transform((v) => v || undefined),
+  versionFile: repoPath.optional(),
+  requires: z.array(z.object({
+    service: slug, kind: z.enum(['postgres', 'mysql', 'mariadb', 'mongodb', 'redis']), tag: z.string().max(100),
+    variable: z.string().regex(/^[A-Za-z_]\w*$/, ISSUES.variable),
+  })).max(8).optional(),
+});
+export const requirementSchema = z.object({ account: z.enum(['own', 'admin']).default('own'), confirm: z.string().optional() });
+export const composeAppSchema = z.object({
+  slug,
+  repo: z.string().trim().max(140).regex(/^[\w.-]+\/[\w.-]+$/, ISSUES.repo),
+  composeFile: repoPath,
 });
 export const appSchema = z.object({
   slug,
@@ -167,6 +185,7 @@ export const jobSchema = z.object({
   task: z.discriminatedUnion('type', [
     z.object({
       type: z.literal('backup'),
+      beforeDeploy: z.boolean().default(false),
       preset: z.enum(['postgres', 'mysql', 'mariadb', 'mongodb', 'redis', 'custom']),
       command: command.optional(),
       restoreCommand: command.optional(),
@@ -214,7 +233,7 @@ export interface ApiToken { id: string; name: string; scope: ApiScope; createdAt
 export interface AuditEntry { at: string; login?: string; action: string; target: string }
 export interface Domain { id: string; name: string; environments: string[]; tls: 'http' | 'custom'; certificate?: { names: string[]; expiresAt: string } }
 export interface Project { id: string; slug: string; name: string }
-export interface AppSummary { id: string; slug: string; repo: string }
+export interface AppSummary { id: string; slug: string; repo: string; composeFile?: string }
 export interface AppRef { id: string; name: string }
 export interface ProjectDetail extends Project { apps: AppSummary[] }
 export type ComponentInput = z.input<typeof componentSchema>;
@@ -223,6 +242,7 @@ export interface ComponentDetail {
   fixedTag?: string; dockerfile: string; context: string; updateOrder: 'start-first' | 'stop-first'; volumePath?: string;
   command?: string; healthcheck?: { command: string; intervalSeconds: number; startSeconds: number }; stopGraceSeconds?: number;
   sharedNetwork?: boolean; files?: { path: string; content: string }[];
+  target?: string; buildArgs?: Record<string, string>; defaults?: Record<string, string>; hostname?: string; releaseCommand?: string; versionFile?: string;
   environments: Record<string, { domain?: string; aliases: string[]; volumeName?: string; replicas: number; revision: number; tailnetOnly: boolean; node?: string; failover: boolean }>;
 }
 export interface AppDetail extends AppSummary { project: Project; components: ComponentDetail[] }
@@ -310,4 +330,11 @@ export interface Connections {
   uses: Connection[]; usedBy: Connection[];
   available: { appId: string; name: string; kind: string; label: string; variable: string; ownAccount: boolean }[];
 }
-export interface RepoHints { dockerfile: boolean; port?: number; databases: string[] }
+export interface RepoHints { dockerfile: boolean; port?: number; databases: string[]; composeFile?: string }
+export interface ImportResult { ok: boolean; log: string }
+export interface RequirementStatus {
+  service: string; kind: string; label: string; version: string; components: string[]; projectId: string;
+  status: 'ready' | 'available' | 'missing';
+  /** Version of the existing service when its major differs from the repository's. */
+  otherVersion?: string;
+}

@@ -1,11 +1,11 @@
 import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import {
-  appSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
+  appSchema, composeAppSchema, requirementSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
   blobgateAccessSchema, resourceKindSchema, resourceNameSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, restartSchema,
 } from '@deploy/contracts';
 import {
-  addComponent, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
+  addComponent, listRequirements, meetRequirement, createComposeApp, getSharedEnv, importData, patchSharedEnv, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
   createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, registrySettings, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
   updateConfig, updateRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
@@ -83,11 +83,26 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
   });
   api.post('/projects/:id/apps', async (c) => c.json(createApp(deps, c.get('user'), c.req.param('id'), await body(c, appSchema)), 201));
 
-  api.get('/catalog', (c) => c.json(Object.entries(SERVICES).map(([kind, t]) => ({ kind, label: t.label, versions: t.versions }))));
+  api.post('/projects/:id/compose-apps', async (c) => c.json(await createComposeApp(deps, c.get('user'), c.req.param('id'), await body(c, composeAppSchema)), 201));
+  api.get('/apps/:id/:environment/env', (c) =>
+    c.json(getSharedEnv(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
+  api.patch('/apps/:id/:environment/env', async (c) =>
+    c.json(patchSharedEnv(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), await body(c, envPatchSchema))));
+  api.post('/apps/:id/:environment/import', async (c) =>
+    c.json(await importData(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')),
+      new Uint8Array(await c.req.arrayBuffer()), c.req.query('confirm'))));
+  api.get('/catalog', (c) => c.json(Object.entries(SERVICES).map(([kind, t]) => ({ kind, label: t.label, versions: t.versions, imports: !!t.import }))));
   api.post('/projects/:id/services', async (c) => c.json(createService(deps, c.get('user'), c.req.param('id'), await body(c, serviceSchema)), 201));
   api.get('/overview/:environment', async (c) => c.json(await overview(deps, c.get('user'), environment(c.req.param('environment')))));
   api.post('/projects/:id/:environment/deploy-pending', async (c) =>
     c.json(await deployPending(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
+  api.get('/apps/:id/:environment/requirements', (c) =>
+    c.json(listRequirements(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
+  api.post('/apps/:id/:environment/requirements/:service', async (c) => {
+    const { account } = await body(c, requirementSchema);
+    await meetRequirement(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')), c.req.param('service'), account);
+    return c.body(null, 204);
+  });
   api.get('/apps/:id/:environment/connections', (c) =>
     c.json(listConnections(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));
   api.post('/connections', async (c) => c.json(await connect(deps, c.get('user'), await body(c, connectSchema)), 201));

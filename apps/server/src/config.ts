@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { BlockList, isIP } from 'node:net';
 import { GITHUB } from '@deploy/adapter-github';
 
@@ -31,7 +32,11 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     ? { cert: readFileSync(env.TLS_CERT_FILE), key: readFileSync(env.TLS_KEY_FILE) }
     : undefined;
 
+  // Half of the server's processors, so that builds leave room for the apps.
+  const buildLimits = { memory: env.BUILD_MEMORY || '4g', cpus: Number(env.BUILD_CPUS) || Math.max(1, Math.floor(availableParallelism() / 2)) };
+
   return {
+    buildLimits,
     bind,
     port,
     publicUrl,

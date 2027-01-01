@@ -97,6 +97,10 @@ export async function deployPending(deps: Deps, actor: User, projectId: string, 
   return { deployed, skipped };
 }
 
+/** The compose file a repository uses to describe its app to the panel. */
+const COMPOSE_FILE = 'darsena.compose.yml';
+const GENERIC = ['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'];
+
 const DATABASES: [RegExp, string][] = [[/postgres/, 'postgres'], [/redis|valkey/, 'redis'], [/mongo/, 'mongodb'], [/mariadb/, 'mariadb'], [/mysql/, 'mysql']];
 
 /** Looks at the repository to suggest port and databases instead of asking everything. */
@@ -104,10 +108,13 @@ export async function inspectRepo(deps: Deps, actor: User, repo: string) {
   requireRole(actor, 'admin');
   const { appId, privateKey } = deps.store.githubApp()!;
   const read = (path: string) => deps.github.file(appId, privateKey, repo, path);
-  const [dockerfile, ...composes] = await Promise.all(['Dockerfile', 'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml'].map(read));
+  const [own, dockerfile, ...composes] = await Promise.all([COMPOSE_FILE, 'Dockerfile', ...GENERIC].map(read));
+  // A generic compose file that builds something describes the app too.
+  const generic = GENERIC.find((_, i) => /^\s+build:/m.test(composes[i] ?? ''));
   const images = composes.flatMap((text) => [...(text ?? '').matchAll(/^\s*image:\s*["']?([^\s"'#]+)/gm)].map((m) => m[1]!));
   const port = dockerfile?.match(/^\s*EXPOSE\s+(\d+)/m)?.[1];
   return {
+    composeFile: own === undefined ? generic : COMPOSE_FILE,
     dockerfile: dockerfile !== undefined,
     port: port ? Number(port) : undefined,
     databases: [...new Set(images.flatMap((image) => DATABASES.filter(([pattern]) => pattern.test(image)).map(([, kind]) => kind)))],

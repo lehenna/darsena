@@ -37,7 +37,7 @@ export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
   const [picking, setPicking] = useState(false);
   const [logOf, setLogOf] = useState<string>();
 
-  const releases = app.components.some((c) => c.source !== 'fixed');
+  const releases = !!app.composeFile || app.components.some((c) => c.source !== 'fixed');
   const protect = environment.requiresConfirm ? phrase : undefined;
   const name = (id: string) => app.components.find((c) => c.id === id)?.name ?? id;
   const ask = (title: string, label: string, work: (confirm?: string) => Promise<unknown>) =>

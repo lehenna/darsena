@@ -20,6 +20,22 @@ createServer((req, res) => {
   }
   if (url.pathname.endsWith('/contents/Dockerfile')) return res.writeHead(200).end('FROM node:26-slim\nEXPOSE 3000\n');
   if (url.pathname.endsWith('/contents/docker-compose.yml')) return res.writeHead(200).end('services:\n  db:\n    image: postgres:16-alpine\n  cache:\n    image: redis:7-alpine\n');
+  if (url.pathname.endsWith('/contents/darsena.compose.yml')) {
+    return res.writeHead(200).end(`services:
+  api:
+    build: { context: ., target: api }
+    expose: ["3000"]
+    environment: { NODE_ENV: production }
+    deploy: { replicas: 2 }
+    x-darsena: { release_command: bun migrate.ts }
+  worker:
+    build: { context: ., target: worker }
+    hostname: worker-{{.Task.Slot}}
+    depends_on: [db]
+  db:
+    image: postgres:16-alpine
+`);
+  }
   if (url.pathname.includes('/commits/')) return json({ sha: 'a'.repeat(40) });
   if (url.pathname === '/login/oauth/authorize') {
     const back = new URL(url.searchParams.get('redirect_uri')!);

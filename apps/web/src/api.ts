@@ -10,10 +10,12 @@ export class RequestError extends Error {
 }
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+  // A file travels as it is; anything else, as JSON.
+  const file = body instanceof Blob;
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body ? { 'content-type': file ? 'application/octet-stream' : 'application/json' } : undefined,
+    body: file ? body : body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
     const failure = (await response.json().catch(() => undefined)) as ApiError | undefined;

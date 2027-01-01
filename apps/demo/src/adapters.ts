@@ -52,6 +52,8 @@ export function demoDeps(store: Deps['store']): Deps {
   const start = Date.now() - 600_000;
   const history = Array.from({ length: 600 }, (_, i) => `${new Date(start + i * 1000).toISOString()} ${MESSAGES[i % MESSAGES.length]}`);
   return {
+    // The demo's repositories have no compose file.
+    compose: () => [],
     store,
     tokens,
     github,

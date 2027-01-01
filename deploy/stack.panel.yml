@@ -9,6 +9,9 @@ services:
       PORT: ${DASHBOARD_PORT:-38472}
       DATABASE_PATH: /data/dashboard.db
       MASTER_KEY_FILE: /run/secrets/deploy_master_key
+      # Limits of each build; by default 4g and half of the processors.
+      BUILD_MEMORY: ${BUILD_MEMORY:-}
+      BUILD_CPUS: ${BUILD_CPUS:-}
     secrets: [deploy_master_key]
     volumes:
       - data:/data

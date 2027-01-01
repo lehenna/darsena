@@ -156,4 +156,17 @@ export const migrations: string[] = [
     created_at TEXT NOT NULL, expires_at TEXT, last_used_at TEXT
   );
   `,
+  `
+  ALTER TABLE apps ADD COLUMN compose_file TEXT;
+  CREATE TABLE shared_vars (
+    app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL REFERENCES environments(slug) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    value_enc BLOB NOT NULL,
+    is_secret INTEGER NOT NULL,
+    is_build INTEGER NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (app_id, environment, key)
+  );
+  `,
 ];

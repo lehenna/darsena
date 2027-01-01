@@ -36,6 +36,11 @@ export interface CatalogStore {
   putEnvVar(componentId: string, environment: Environment, variable: EnvVar): void;
   deleteEnvVar(componentId: string, environment: Environment, key: string): void;
 
+  /** Variables every component of the app receives. */
+  sharedVars(appId: string, environment: Environment): EnvVar[];
+  putSharedVar(appId: string, environment: Environment, variable: EnvVar): void;
+  deleteSharedVar(appId: string, environment: Environment, key: string): void;
+
   domains(): Domain[];
   saveDomain(domain: Domain): void;
   deleteDomain(id: string): void;
@@ -77,7 +82,8 @@ export interface Orchestrator {
   place(name: string, node?: string): Promise<void>;
   /** Deletes the unused images of those repositories on the other servers. */
   sweep(repositories: string[]): Promise<void>;
-  status(name: string, deploymentId: string): Promise<ServiceStatus>;
+  /** "current" and "failures" count the tasks of that revision; failures and updates, only from "since" on. */
+  status(name: string, revision: string, since: string): Promise<ServiceStatus>;
   restart(name: string): Promise<void>;
   /** The last "lines" lines, or those written since "since" (ISO). */
   logs(name: string, range: { lines?: number; since?: string }): Promise<string>;
@@ -104,11 +110,14 @@ export interface BuildRequest {
   dockerfile: string;
   context: string;
   args: Record<string, string>;
+  target?: string;
+  /** Images whose registry cache may save work. */
+  cacheFrom: string[];
   auth: RegistryAuth;
   onLog: (text: string) => void;
 }
 export interface Builder {
-  /** Builds and publishes without leaving an image or cache on the server. */
+  /** Builds and publishes without leaving an image or cache on the server; the cache goes to the registry. */
   build(request: BuildRequest): Promise<void>;
 }
 
@@ -116,15 +125,19 @@ export interface TaskRequest {
   image: string;
   env: Record<string, string>;
   network: string;
+  /** Further networks, e.g. those of connected services. */
+  networks?: string[];
   command: string;
   auth?: RegistryAuth;
 }
+/** Where the copy to load comes from: a URL that needs a token, or the file itself. */
+export type RestoreSource = { download: { url: string; token: string } } | { file: Uint8Array };
 export interface TaskResult { ok: boolean; log: string }
 /** Single-use containers; nothing remains when they finish. */
 export interface Runner {
   command(request: TaskRequest): Promise<TaskResult>;
   backup(request: TaskRequest & { upload: { url: string; token: string } }): Promise<TaskResult & { bytes?: number }>;
-  restore(request: TaskRequest & { download: { url: string; token: string } }): Promise<TaskResult>;
+  restore(request: TaskRequest & RestoreSource): Promise<TaskResult>;
   upload(url: string, token: string, data: Uint8Array): Promise<TaskResult>;
   http(request: { method: string; url: string }): Promise<TaskResult>;
   removeObject(url: string, token: string): Promise<TaskResult>;
@@ -188,8 +201,8 @@ export interface GitHubGateway {
   /** Repositories of every account where the App is installed. */
   repos(appId: number, privateKey: string): Promise<Repo[]>;
   releases(appId: number, privateKey: string, repo: string): Promise<Release[]>;
-  /** Text of a file on the main branch, or nothing if it is not there. */
-  file(appId: number, privateKey: string, repo: string, path: string): Promise<string | undefined>;
+  /** Text of a file on that ref (the main branch by default), or nothing if it is not there. */
+  file(appId: number, privateKey: string, repo: string, path: string, ref?: string): Promise<string | undefined>;
   commitOf(appId: number, privateKey: string, repo: string, ref: string): Promise<string>;
   /** Temporary token to read the repository. */
   cloneToken(appId: number, privateKey: string, repo: string): Promise<string>;
@@ -210,6 +223,13 @@ export interface BlobgateGateway {
 }
 
 /** Docker volumes and networks, with who uses them. */
+export interface ComposeComponent {
+  component: Omit<Component, 'id' | 'appId'>;
+  replicas: number;
+  /** Files of the repository to mount, with their path relative to its root. */
+  files: { path: string; source: string }[]; ignored: string[];
+}
+
 export interface Resources {
   volumes(): Promise<{ name: string; users: string[] }[]>;
   createVolume(name: string): Promise<void>;
@@ -221,6 +241,8 @@ export interface Resources {
 }
 
 export interface Deps {
+  /** Reads a compose file of a repository. Throws invalid_config if it cannot be used. */
+  compose: (text: string, repo: string, path: string) => ComposeComponent[];
   resources: Resources;
   blobgate: BlobgateGateway;
   certificates: Certificates;

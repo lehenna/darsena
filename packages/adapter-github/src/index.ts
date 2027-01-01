@@ -70,9 +70,10 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
         tag: String(r.tag_name), name: String(r.name || r.tag_name), publishedAt: String(r.published_at), prerelease: Boolean(r.prerelease),
       }));
     },
-    async file(appId, privateKey, repo, path) {
+    async file(appId, privateKey, repo, path, ref) {
       const headers = await repoToken(appId, privateKey, repo);
-      const response = await fetch(`${urls.api}/repos/${repo}/contents/${path}`, {
+      const query = ref ? `?ref=${encodeURIComponent(ref)}` : '';
+      const response = await fetch(`${urls.api}/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}${query}`, {
         signal: AbortSignal.timeout(10_000),
         headers: { ...headers, accept: 'application/vnd.github.raw+json', 'user-agent': 'deploy-dashboard' },
       }).catch(() => undefined);

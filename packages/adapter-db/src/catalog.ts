@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import { msg, type App, type CatalogStore, type Component, type Deployment, type EnvironmentDef, type Job, type JobRun, type Message, type Project } from '@deploy/core';
+import { msg, type App, type CatalogStore, type Component, type Deployment, type EnvironmentDef, type EnvVar, type Job, type JobRun, type Message, type Project } from '@deploy/core';
 
 export interface Box {
   seal(plain: string, context: string): Uint8Array;
@@ -20,7 +20,7 @@ function toMessage(value: SQLOutputValue): Message | undefined {
   }
 }
 const toProject = (r: Row): Project => ({ id: String(r.id), slug: String(r.slug), name: String(r.name) });
-const toApp = (r: Row): App => ({ id: String(r.id), projectId: String(r.project_id), slug: String(r.slug), repo: String(r.repo) });
+const toApp = (r: Row): App => ({ id: String(r.id), projectId: String(r.project_id), slug: String(r.slug), repo: String(r.repo), composeFile: optional(r.compose_file) });
 const toComponent = (r: Row): Component => ({ ...JSON.parse(String(r.spec)), id: String(r.id), appId: String(r.app_id), name: String(r.name) });
 const toEnvironment = (r: Row): EnvironmentDef => ({
   id: String(r.id), slug: String(r.slug), name: String(r.name), requiresConfirm: r.requires_confirm === 1,
@@ -45,7 +45,27 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
       ...Object.values(row),
     );
   };
-  const envContext = (componentId: string, environment: string, key: string) => `env_vars:value:${componentId}:${environment}:${key}`;
+  /** Variables of a component or shared by an app: same shape, each in its table. */
+  const variables = (table: 'env_vars' | 'shared_vars', owner: 'component_id' | 'app_id') => {
+    const context = (id: string, environment: string, key: string) => `${table}:value:${id}:${environment}:${key}`;
+    return {
+      list: (id: string, environment: string) =>
+        all(`SELECT * FROM ${table} WHERE ${owner} = ? AND environment = ? ORDER BY key`, id, environment).map((row) => ({
+          key: String(row.key),
+          value: box.open(row.value_enc as Uint8Array, context(id, environment, String(row.key))),
+          secret: row.is_secret === 1,
+          build: row.is_build === 1,
+          updatedAt: String(row.updated_at),
+        })),
+      put: (id: string, environment: string, v: EnvVar) => upsert(table, [owner, 'environment', 'key'], {
+        [owner]: id, environment, key: v.key, value_enc: box.seal(v.value, context(id, environment, v.key)),
+        is_secret: Number(v.secret), is_build: Number(v.build), updated_at: v.updatedAt,
+      }),
+      remove: (id: string, environment: string, key: string) => run(`DELETE FROM ${table} WHERE ${owner} = ? AND environment = ? AND key = ?`, id, environment, key),
+    };
+  };
+  const own = variables('env_vars', 'component_id');
+  const shared = variables('shared_vars', 'app_id');
 
   const toDeployment = (r: Row): Deployment => ({
     id: String(r.id), appId: String(r.app_id), environment: String(r.environment), releaseTag: String(r.release_tag),
@@ -102,7 +122,7 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
       const row = one('SELECT * FROM apps WHERE id = ?', id);
       return row && toApp(row);
     },
-    insertApp: (a) => run('INSERT INTO apps VALUES (?, ?, ?, ?)', a.id, a.projectId, a.slug, a.repo),
+    insertApp: (a) => run('INSERT INTO apps VALUES (?, ?, ?, ?, ?)', a.id, a.projectId, a.slug, a.repo, a.composeFile ?? null),
     deleteApp: (id) => run('DELETE FROM apps WHERE id = ?', id),
 
     components: (appId) => all('SELECT * FROM components WHERE app_id = ? ORDER BY name', appId).map(toComponent),
@@ -128,19 +148,12 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
       return row && { componentId: String(row.component_id), environment: String(row.environment) };
     },
 
-    envVars: (componentId, environment) =>
-      all('SELECT * FROM env_vars WHERE component_id = ? AND environment = ? ORDER BY key', componentId, environment).map((row) => ({
-        key: String(row.key),
-        value: box.open(row.value_enc as Uint8Array, envContext(componentId, environment, String(row.key))),
-        secret: row.is_secret === 1,
-        build: row.is_build === 1,
-        updatedAt: String(row.updated_at),
-      })),
-    putEnvVar: (componentId, environment, v) => upsert('env_vars', ['component_id', 'environment', 'key'], {
-      component_id: componentId, environment, key: v.key, value_enc: box.seal(v.value, envContext(componentId, environment, v.key)),
-      is_secret: Number(v.secret), is_build: Number(v.build), updated_at: v.updatedAt,
-    }),
-    deleteEnvVar: (componentId, environment, key) => run('DELETE FROM env_vars WHERE component_id = ? AND environment = ? AND key = ?', componentId, environment, key),
+    envVars: own.list,
+    putEnvVar: own.put,
+    deleteEnvVar: own.remove,
+    sharedVars: shared.list,
+    putSharedVar: shared.put,
+    deleteSharedVar: shared.remove,
 
     domains: () => all('SELECT * FROM domains ORDER BY name').map((r) => ({
       id: String(r.id), name: String(r.name), environments: JSON.parse(String(r.environments)), tls: r.tls === 'custom' ? 'custom' as const : 'http' as const,

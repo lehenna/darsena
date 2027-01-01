@@ -25,7 +25,7 @@ export function JobForm({ job, onSave }: { job?: Job; onSave: (input: JobInput) 
     if (type === 'http') return { type, method: v.method!, url: v.url! };
     if (type === 'command') return { type, command: v.command! };
     return {
-      type, preset, command: preset === 'custom' ? v.command : undefined,
+      type, preset, beforeDeploy: v.beforeDeploy === 'on', command: preset === 'custom' ? v.command : undefined,
       restoreCommand: preset === 'custom' ? v.restoreCommand || undefined : undefined,
       s3: { url: v.s3Url!, app: v.s3App!, token: v.s3Token || undefined, prefix: v.s3Prefix ?? '' },
       retention: kept(v),
@@ -89,6 +89,7 @@ export function JobForm({ job, onSave }: { job?: Job; onSave: (input: JobInput) 
             defaultValue={backup?.retention.kind === 'until' ? backup.retention.date : undefined} required />}
         </>
       )}
+      {type === 'backup' && <CheckField name="beforeDeploy" label={t("Also before each deployment of this project's apps")} defaultChecked={backup?.beforeDeploy} />}
       <CheckField name="enabled" label={t('Enabled')} defaultChecked={job?.enabled ?? true} />
       <div><Button intent="primary" submit>{t('Save')}</Button></div>
     </Form>

@@ -1,4 +1,4 @@
-import type { ComponentDetail, EnvList, EnvVariable } from '@deploy/contracts';
+import type { EnvList, EnvVariable } from '@deploy/contracts';
 import { Badge, Button, CheckField, DataTable, Empty, Form, IconButton, Loading, Modal, Muted, Notice, Row, SecretField, t, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
@@ -8,12 +8,11 @@ import { useLoad } from './useLoad.ts';
 
 type Change = { key: string; value?: string; secret: boolean; build: boolean };
 
-export function VarsTab({ component, environment, canEdit }: { component: ComponentDetail; environment: string; canEdit: boolean }) {
-  const path = `/components/${component.id}/${environment}/env`;
+/** The variables at that address: a component's or those the whole app shares. */
+export function VarsTab({ path, builds, empty, canEdit }: { path: string; builds: boolean; empty: string; canEdit: boolean }) {
   const { data, error, act } = useLoad<EnvList>(path);
   const [open, setOpen] = useState<EnvVariable | 'new' | 'import'>();
   const [removing, setRemoving] = useState<string>();
-  const builds = component.source === 'build';
 
   if (!data) return error ? <Notice tone="danger">{error}</Notice> : <Loading />;
   const patch = (change: { set?: Change[]; remove?: string[] }) => act(() => api('PATCH', path, { revision: data.revision, ...change }));
@@ -39,7 +38,7 @@ export function VarsTab({ component, environment, canEdit }: { component: Compon
   return (
     <>
       {error && !open && <Notice tone="danger">{error}</Notice>}
-      {data.variables.length === 0 ? <Empty title={t('No variables in this environment')}>{buttons}</Empty> : (
+      {data.variables.length === 0 ? <Empty title={empty}>{buttons}</Empty> : (
         <>
           {buttons}
           <DataTable caption={t('Variables')} columns={[t('Key'), t('Value'), t('Type'), '']}

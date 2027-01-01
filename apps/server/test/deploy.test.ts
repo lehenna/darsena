@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
+import { composeReader } from '@deploy/adapter-compose';
 import { secretBox, tokens } from '@deploy/adapter-crypto';
 import { sqliteStore } from '@deploy/adapter-db';
 import { demux, serviceBody } from '../../../packages/adapter-docker/src/index.ts';
 import {
   collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, deploymentLog, serviceLogs, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
-  tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
+  createComposeApp, importData, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
 } from '@deploy/core';
 import { fakeInfra } from '@deploy/adapter-memory';
 import { certificateFiles } from '../src/certificates.ts';
@@ -25,6 +26,7 @@ function setup(over: Partial<NewComponent> = {}) {
   const infra = fakeInfra();
   let clock = Date.parse('2026-01-01T00:00:00Z');
   const deps: Deps = {
+    compose: composeReader(),
     store: sqliteStore(':memory:', secretBox(randomBytes(32))),
     tokens,
     now: () => new Date((clock += 1000)),
@@ -330,4 +332,109 @@ test('each deployment writes down its steps and logs are asked for by count or s
   await serviceLogs(deps, admin, app.id, 'quality', component.id, { lines: 9e9 });
   await serviceLogs(deps, admin, app.id, 'quality', component.id, { since: '2026-12-31T10:00:00.000Z' });
   assert.deepEqual(ranges, [{ lines: 300 }, { lines: 100_000 }, { since: '2026-12-31T10:00:00.000Z' }]);
+});
+
+test('an app described by its repository: only what changed restarts, and preparation runs first', async () => {
+  const { deps, infra, admin } = setup();
+  const files: Record<string, string> = {
+    'darsena.compose.yml': `
+services:
+  api:
+    build: { context: ., target: api }
+    environment: { NODE_ENV: production, NAME: repo }
+    x-darsena: { release_command: bun migrate.ts }
+  bot:
+    build: { context: ., target: bot }
+    hostname: bot-{{.Task.Slot}}
+    x-darsena: { version_file: bot/package.json }
+`,
+    'bot/package.json': '{ "version": "1.0.0" }',
+  };
+  let commit = 'first';
+  deps.github = { commitOf: async () => commit, cloneToken: async () => 'clone-secret', file: async (_id: number, _key: string, _repo: string, path: string) => files[path] } as unknown as Deps['github'];
+  const project = createProject(deps, admin, { slug: 'shop', name: 'shop' });
+  const app = await createComposeApp(deps, admin, project.id, { slug: 'app', repo: 'o/shop', composeFile: 'darsena.compose.yml' });
+  patchSharedEnv(deps, admin, app.id, 'quality', { revision: 0, set: [{ key: 'NAME', value: 'shared', secret: true, build: false }], remove: [] });
+  const send = async (releaseTag: string) => {
+    await (await deploy(deps, admin, app.id, 'quality', { releaseTag })).done;
+    return (await environmentState(deps, admin, app.id, 'quality')).deployments[0]!;
+  };
+
+  assert.equal((await send('v1')).status, 'succeeded');
+  const api = infra.services.get('shop_app_api_quality')!;
+  const bot = infra.services.get('shop_app_bot_quality')!;
+  assert.equal(api.env.NODE_ENV, 'production');
+  assert.equal(api.env.NAME, 'shared');
+  assert.equal(bot.hostname, 'bot-{{.Task.Slot}}');
+  assert.equal(infra.tasks.length, 1, 'the pre-deploy command ran once');
+  assert.deepEqual(infra.builds.map((b) => b.target), ['api', 'bot']);
+
+  commit = 'second';
+  assert.equal((await send('v2')).status, 'succeeded');
+  assert.equal(infra.builds.length, 3, 'the bot keeps its image while its version does not change');
+  const revision = (name: string) => infra.services.get(name)!.labels['darsena.revision'];
+  assert.equal(revision(bot.name), bot.labels['darsena.revision']);
+  assert.notEqual(revision(api.name), api.labels['darsena.revision']);
+  assert.ok(!('darsena.deployment' in JSON.parse(JSON.stringify(serviceBody(api).TaskTemplate.ContainerSpec.Labels))));
+
+  files['bot/package.json'] = '{ "version": "1.1.0" }';
+  await send('v3');
+  assert.notEqual(revision(bot.name), bot.labels['darsena.revision']);
+});
+
+test('a failing copy or pre-deploy command leaves the services as they were', async () => {
+  const { deps, infra, admin, app, component } = setup({ releaseCommand: 'migrate' });
+  deps.runner = { ...infra.runner, command: async () => ({ ok: false, log: 'boom' }) };
+  await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
+  assert.equal(deps.store.deployments(app.id, 'quality', 1)[0]!.status, 'failed');
+  assert.equal(infra.services.size, 0);
+
+  deps.runner = infra.runner;
+  await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
+  assert.equal(infra.services.size, 1);
+  saveJob(deps, admin, component.id, 'quality', {
+    name: 'copy', enabled: true, schedule: { kind: 'daily', time: '03:00' },
+    task: { type: 'backup', beforeDeploy: true, preset: 'postgres', s3: { url: 'http://b', app: 'a', token: 't', prefix: '' }, retention: { kind: 'forever' } },
+  });
+  deps.runner = { ...infra.runner, backup: async () => ({ ok: false, log: 'no space' }) };
+  await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v2' })).done;
+  assert.match(deps.store.deploymentLog(deps.store.deployments(app.id, 'quality', 1)[0]!.id), /The backup "copy" failed/);
+});
+
+test('a dump is loaded into a database only after typing its name', async () => {
+  const { deps, infra, admin } = setup();
+  const project = createProject(deps, admin, { slug: 'data', name: 'data' });
+  const service = createService(deps, admin, project.id, { kind: 'postgres', slug: 'db', version: '16-alpine', environment: 'quality' });
+  const file = new Uint8Array([1, 2]);
+  await assert.rejects(importData(deps, admin, service.id, 'quality', file, 'data/db'), /no successful deployment/);
+  await deploy(deps, admin, service.id, 'quality', {});
+  await environmentState(deps, admin, service.id, 'quality');
+  await assert.rejects(importData(deps, admin, service.id, 'quality', file), /data\/db/);
+  assert.equal((await importData(deps, admin, service.id, 'quality', file, 'data/db')).ok, true);
+  assert.deepEqual((infra.tasks.at(-1) as unknown as { file: Uint8Array }).file, file);
+});
+
+test('a database of the compose file is connected to the project service of that name, once for the app', async () => {
+  const { deps, infra, admin } = setup();
+  const compose = 'services:\n  api:\n    build: .\n    depends_on: [db]\n  worker:\n    build: .\n    depends_on: [db]\n  db:\n    image: postgres:16-alpine\n';
+  deps.github = { commitOf: async () => 'abc', cloneToken: async () => 'clone-secret', file: async () => compose } as unknown as Deps['github'];
+  const project = createProject(deps, admin, { slug: 'shop', name: 'shop' });
+  const other = createProject(deps, admin, { slug: 'other', name: 'other' });
+  createService(deps, admin, other.id, { kind: 'postgres', slug: 'db', version: '16-alpine', environment: 'quality' });
+  const app = await createComposeApp(deps, admin, project.id, { slug: 'app', repo: 'o/shop', composeFile: 'compose.yaml' });
+  const status = () => listRequirements(deps, admin, app.id, 'quality')[0]!;
+
+  assert.equal(status().status, 'missing', 'the service of another project does not count');
+  await assert.rejects(deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' }), /Connect db first/);
+
+  const db = createService(deps, admin, project.id, { kind: 'postgres', slug: 'db', version: '16-alpine', environment: 'quality' });
+  await deploy(deps, admin, db.id, 'quality', {});
+  assert.equal(status().status, 'available');
+  await meetRequirement(deps, admin, app.id, 'quality', 'db', 'own');
+  assert.equal(status().status, 'ready');
+  const [first, second] = deps.store.links();
+  assert.deepEqual(first!.account, second!.account);
+
+  await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
+  assert.match(infra.services.get('shop_app_api_quality')!.env.DATABASE_URL!, /^postgres:\/\//);
 });

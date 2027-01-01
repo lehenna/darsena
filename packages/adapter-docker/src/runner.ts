@@ -11,6 +11,7 @@ interface Container {
   cmd: string[];
   env?: Record<string, string>;
   network: string;
+  networks?: string[];
   volume?: string;
   auth?: RegistryAuth;
   user?: string;
@@ -39,7 +40,7 @@ export function tar(name: string, data: Uint8Array): Buffer {
 export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/curl:8.11.1'): Runner {
   const { raw, call, ok, failed } = dockerClient(target);
 
-  async function run({ image, entrypoint, cmd, env = {}, network, volume, auth, file, user }: Container): Promise<TaskResult> {
+  async function run({ image, entrypoint, cmd, env = {}, network, networks, volume, auth, file, user }: Container): Promise<TaskResult> {
     const body = {
       Image: image,
       Entrypoint: entrypoint,
@@ -63,6 +64,7 @@ export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/cur
         const sent = await raw('PUT', `/containers/${id}/archive?path=%2Ftmp`, tar(file.name, file.data));
         if (sent.status >= 300) throw failed(undefined, sent.status);
       }
+      for (const extra of networks ?? []) await ok('POST', `/networks/${encodeURIComponent(extra)}/connect`, { Container: id });
       await ok('POST', `/containers/${id}/start`);
       const { StatusCode } = await ok('POST', `/containers/${id}/wait`, undefined, undefined, TIMEOUT);
       const logs = await raw('GET', `/containers/${id}/logs?stdout=1&stderr=1&tail=200`);
@@ -90,15 +92,14 @@ export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/cur
   }
 
   return {
-    restore: ({ image, env, network, command, auth, download }) => withVolume(async (volume) => {
-      // A new volume belongs to root: the download runs as root and leaves it readable.
-      const got = await run({
-        image: helperImage, entrypoint: ['sh', '-c'], user: '0', network: PUBLIC_NETWORK, volume,
-        env: { TOKEN: download.token, URL: download.url },
-        cmd: [`${AUTH} --max-time 7000 -o /backup/dump "$URL" && chmod 644 /backup/dump`],
-      });
+    restore: ({ image, env, network, networks, command, auth, ...source }) => withVolume(async (volume) => {
+      // A new volume belongs to root: getting the copy runs as root and leaves it readable.
+      const fetch = 'download' in source
+        ? { env: { TOKEN: source.download.token, URL: source.download.url }, cmd: [`${AUTH} --max-time 7000 -o /backup/dump "$URL" && chmod 644 /backup/dump`] }
+        : { file: { name: 'dump', data: source.file }, cmd: ['cp /tmp/dump /backup/dump && chmod 644 /backup/dump'] };
+      const got = await run({ image: helperImage, entrypoint: ['sh', '-c'], user: '0', network: PUBLIC_NETWORK, volume, ...fetch });
       if (!got.ok) return got;
-      return run({ image, network, auth, volume, env: { ...env, BACKUP_FILE: '/backup/dump' }, entrypoint: ['sh', '-c'], cmd: [command] });
+      return run({ image, network, networks, auth, volume, env: { ...env, BACKUP_FILE: '/backup/dump' }, entrypoint: ['sh', '-c'], cmd: [command] });
     }),
 
     upload: (url, token, data) => run({
@@ -107,10 +108,10 @@ export function dockerRunner(target: DockerTarget, helperImage = 'curlimages/cur
       file: { name: 'payload', data },
     }),
 
-    command: ({ image, env, network, command, auth }) => run({ image, env, network, auth, entrypoint: ['sh', '-c'], cmd: [command] }),
+    command: ({ image, env, network, networks, command, auth }) => run({ image, env, network, networks, auth, entrypoint: ['sh', '-c'], cmd: [command] }),
 
-    backup: ({ image, env, network, command, auth, upload }) => withVolume(async (volume) => {
-        const dump = await run({ image, network, auth, volume, env: { ...env, BACKUP_FILE: '/backup/dump' }, entrypoint: ['sh', '-c'], cmd: [command] });
+    backup: ({ image, env, network, networks, command, auth, upload }) => withVolume(async (volume) => {
+        const dump = await run({ image, network, networks, auth, volume, env: { ...env, BACKUP_FILE: '/backup/dump' }, entrypoint: ['sh', '-c'], cmd: [command] });
         if (!dump.ok) return dump;
         const sent = await curl(
           `test -s /backup/dump && ${AUTH} --max-time 7000 -o /dev/null -H 'Content-Type: application/octet-stream' -T /backup/dump "$URL" && echo "bytes=$(wc -c < /backup/dump)"`,

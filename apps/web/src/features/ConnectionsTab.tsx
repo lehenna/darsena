@@ -6,6 +6,7 @@ import { BlobgateAdmin } from './BlobgateAdmin.tsx';
 import { BucketField } from './BucketField.tsx';
 import { Topic } from './help.tsx';
 import { KIND_LABEL } from './status.tsx';
+import { Requirements } from './Requirements.tsx';
 import { useLoad } from './useLoad.ts';
 
 function accountLabel(c: Connection) {
@@ -62,6 +63,7 @@ export function ConnectionsTab({ appId, components, environment, kind, canEdit }
       <Topic id="connections" />
       {error && !adding && <Notice tone="danger">{error}</Notice>}
       {blobgate && canEdit && <BlobgateAdmin appId={appId} environment={environment} />}
+      {!service && <Requirements key={environment} appId={appId} environment={environment} canEdit={canEdit} onChanged={() => void act(async () => {})} />}
       {service && connectionList(t('Who uses it'), data.usedBy, true)}
       {(!service || blobgate) && connectionList(blobgate ? t('Where it keeps its data') : t('What this app uses'), data.uses)}
       {adding && target && (

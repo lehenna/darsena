@@ -1,5 +1,6 @@
 import { canSee, isAdmin, requireApp, requireComponent, requireEnvironment, requireRole } from './access.ts';
-import { DomainError, type App, type Component, type Environment, type User } from './domain.ts';
+import { DomainError, type App, type Component, type Environment, type EnvVar, type User } from './domain.ts';
+import { addFromCompose, readCompose } from './manifest.ts';
 import { certificateFor } from './domains.ts';
 import { msg } from './message.ts';
 import type { Deps } from './ports.ts';
@@ -70,15 +71,28 @@ function insertComponents({ store, tokens }: Deps, appId: string, components: Ne
   }
 }
 
-export function createApp(deps: Deps, actor: User, projectId: string, input: { slug: string; repo: string; components: NewComponent[] }): App {
+export function createApp(deps: Deps, actor: User, projectId: string, input: { slug: string; repo: string; composeFile?: string; components: NewComponent[] }, nested = false): App {
   requireRole(actor, 'admin');
-  return deps.store.transaction(() => {
+  const create = () => {
     found(deps.store.project(projectId), msg('The project does not exist.'));
     if (deps.store.apps(projectId).some((a) => a.slug === input.slug)) throw new DomainError('conflict', 'An app with that identifier already exists.');
-    const app = { id: deps.tokens.id(), projectId, slug: input.slug, repo: input.repo };
+    const app = { id: deps.tokens.id(), projectId, slug: input.slug, repo: input.repo, composeFile: input.composeFile };
     deps.store.insertApp(app);
     insertComponents(deps, app.id, input.components);
     audit(deps, actor, 'app.created', app.slug);
+    return app;
+  };
+  // Transactions do not nest: inside another one, this is already part of it.
+  return nested ? create() : deps.store.transaction(create);
+}
+
+/** An app whose components are described by a compose file of its repository. */
+export async function createComposeApp(deps: Deps, actor: User, projectId: string, input: { slug: string; repo: string; composeFile: string }): Promise<App> {
+  requireRole(actor, 'admin');
+  const found = await readCompose(deps, input.repo, input.composeFile);
+  return deps.store.transaction(() => {
+    const app = createApp(deps, actor, projectId, { ...input, components: [] }, true);
+    for (const item of found) addFromCompose(deps, app.id, { ...item, component: normalize(item.component) });
     return app;
   });
 }
@@ -151,31 +165,70 @@ export function getEnv(deps: Deps, actor: User, componentId: string, environment
   };
 }
 
+/** Validates the changes against what is saved and writes them. */
+function applyChange({ now }: Deps, change: EnvChange, saved: EnvVar[], put: (variable: EnvVar) => void, remove: (key: string) => void) {
+  const current = new Map(saved.map((v) => [v.key, v]));
+  for (const { key, value, secret, build } of change.set) {
+    const before = current.get(key);
+    // Without a new value only the current one can be kept, and never to uncover a secret.
+    if (value === undefined && (!before || (before.secret && !secret))) {
+      throw new DomainError('value_required', 'Enter the value of {key}.', { key });
+    }
+    // A build argument stays written in the image: it cannot be secret.
+    if (build && secret) throw new DomainError('invalid_config', '{key}: a build variable cannot be secret.', { key });
+    put({ key, value: value ?? before!.value, secret, build, updatedAt: now().toISOString() });
+  }
+  for (const key of change.remove) remove(key);
+  return [...change.set.map((v) => v.key), ...change.remove.map((k) => `-${k}`)].join(',');
+}
+
+
+/** Marks the component as waiting to be deployed. */
+function bump({ store }: Deps, componentId: string, environment: Environment) {
+  const config = store.config(componentId, environment);
+  store.saveConfig(componentId, environment, { ...config, revision: config.revision + 1 });
+}
+
 export function patchEnv(deps: Deps, actor: User, componentId: string, environment: Environment, change: EnvChange) {
   requireRole(actor, 'admin');
-  const { store, now } = deps;
+  const { store } = deps;
   store.transaction(() => {
     const component = found(store.component(componentId), msg('The component does not exist.'));
     requireEnvironment(deps, environment);
-    const config = store.config(componentId, environment);
-    if (config.revision !== change.revision) throw new DomainError('conflict', 'Someone else changed the variables. Reload and try again.');
-    const current = new Map(store.envVars(componentId, environment).map((v) => [v.key, v]));
-
-    for (const { key, value, secret, build } of change.set) {
-      const before = current.get(key);
-      // Without a new value only the current one can be kept, and never to uncover a secret.
-      if (value === undefined && (!before || (before.secret && !secret))) {
-        throw new DomainError('value_required', 'Enter the value of {key}.', { key });
-      }
-      // A build argument stays written in the image: it cannot be secret.
-      if (build && secret) throw new DomainError('invalid_config', '{key}: a build variable cannot be secret.', { key });
-      store.putEnvVar(componentId, environment, { key, value: value ?? before!.value, secret, build, updatedAt: now().toISOString() });
-    }
-    for (const key of change.remove) store.deleteEnvVar(componentId, environment, key);
-
-    store.saveConfig(componentId, environment, { ...config, revision: config.revision + 1 });
-    const keys = [...change.set.map((v) => v.key), ...change.remove.map((k) => `-${k}`)];
-    audit(deps, actor, 'env.updated', `${component.name}:${environment}:${keys.join(',')}`);
+    if (store.config(componentId, environment).revision !== change.revision) throw new DomainError('conflict', 'Someone else changed the variables. Reload and try again.');
+    const keys = applyChange(deps, change, store.envVars(componentId, environment),
+      (v) => store.putEnvVar(componentId, environment, v), (key) => store.deleteEnvVar(componentId, environment, key));
+    bump(deps, componentId, environment);
+    audit(deps, actor, 'env.updated', `${component.name}:${environment}:${keys}`);
   });
   return getEnv(deps, actor, componentId, environment);
+}
+
+/** Changes with every write: nobody overwrites what they have not seen. */
+const sharedRevision = (variables: EnvVar[]) => variables.reduce((sum, v) => sum + Date.parse(v.updatedAt) % 1_000_000_007, variables.length);
+
+export function getSharedEnv(deps: Deps, actor: User, appId: string, environment: Environment) {
+  requireApp(deps, actor, appId, 'deployer');
+  requireEnvironment(deps, environment);
+  const variables = deps.store.sharedVars(appId, environment);
+  return {
+    revision: sharedRevision(variables),
+    variables: variables.map(({ value, ...v }) => ({ ...v, ...(v.secret ? {} : { value }) })),
+  };
+}
+
+export function patchSharedEnv(deps: Deps, actor: User, appId: string, environment: Environment, change: EnvChange) {
+  requireRole(actor, 'admin');
+  const { store } = deps;
+  store.transaction(() => {
+    const app = found(store.app(appId), msg('The app does not exist.'));
+    requireEnvironment(deps, environment);
+    const saved = store.sharedVars(appId, environment);
+    if (sharedRevision(saved) !== change.revision) throw new DomainError('conflict', 'Someone else changed the variables. Reload and try again.');
+    const keys = applyChange(deps, change, saved,
+      (v) => store.putSharedVar(appId, environment, v), (key) => store.deleteSharedVar(appId, environment, key));
+    for (const component of store.components(appId)) bump(deps, component.id, environment);
+    audit(deps, actor, 'env.updated', `${app.slug}:${environment}:${keys}`);
+  });
+  return getSharedEnv(deps, actor, appId, environment);
 }
