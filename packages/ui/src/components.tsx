@@ -40,12 +40,12 @@ interface Field { name: string; label: string; hint?: string; required?: boolean
 
 export function Button(props: {
   children: ReactNode; intent?: 'primary' | 'quiet' | 'danger'; submit?: boolean;
-  loading?: boolean; disabled?: boolean; href?: string; onClick?: () => void;
+  loading?: boolean; disabled?: boolean; href?: string; newTab?: boolean; onClick?: () => void;
 }) {
   const variant = ({ primary: 'accent', danger: 'danger', quiet: 'outline' } as const)[props.intent ?? 'quiet'];
   return (
     <SlButton variant={variant} size="md" type={props.submit ? 'submit' : 'button'} busy={props.loading}
-      disabled={props.disabled || props.loading} href={props.href} onClick={props.onClick}>
+      disabled={props.disabled || props.loading} href={props.href} {...(props.newTab && { target: '_blank', rel: 'noreferrer' })} onClick={props.onClick}>
       {props.children}
     </SlButton>
   );

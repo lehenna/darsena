@@ -30,6 +30,7 @@ function harness() {
     now: () => new Date(),
     github: {
       describeApp: async () => ({ owner: 'acme', clientId: 'Iv1.test' }),
+      installUrl: async () => 'https://github.com/apps/test/installations/new',
       authorizeUrl: ({ state }) => `https://github.test/authorize?state=${state}`,
       checkSecret: async (_id, secret) => secret !== 'wrong',
       identify: async ({ code }) => people[code]!,

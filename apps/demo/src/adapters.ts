@@ -31,6 +31,7 @@ const github: Deps['github'] = {
   describeApp: async () => ({ owner: 'harbor', clientId: 'Iv1.demo' }),
   authorizeUrl: () => './',
   checkSecret: async () => true,
+  installUrl: async () => 'https://github.com/apps/darsena-demo/installations/new',
   identify: async () => OWNER,
   userByLogin: async (login) => person(login),
   repos: async () => REPOS.map((fullName) => ({ fullName, private: true })),

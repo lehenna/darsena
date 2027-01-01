@@ -90,6 +90,11 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
       if (!ok) throw new DomainError('invalid_app', 'GitHub rejected the App ID or the private key.');
       return { owner: String(body.owner?.login), clientId: String(body.client_id) };
     },
+    async installUrl(appId, privateKey) {
+      const { ok, body } = await call(`${urls.api}/app`, { headers: { authorization: `Bearer ${appJwt(appId, privateKey)}` } });
+      if (!ok) throw new DomainError('github_error', 'GitHub rejected the App ID or the private key.');
+      return `${urls.web}/apps/${encodeURIComponent(String(body.slug))}/installations/new`;
+    },
     async checkSecret(clientId, clientSecret) {
       // With a made-up code GitHub tells wrong credentials apart from a wrong code.
       const answer = await call(`${urls.web}/login/oauth/access_token`, {

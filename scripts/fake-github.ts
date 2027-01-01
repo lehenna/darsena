@@ -8,7 +8,7 @@ const idOf = (name: string) => [...name.toLowerCase()].reduce((n, c) => (n * 31 
 createServer((req, res) => {
   const url = new URL(req.url!, 'http://localhost');
   const json = (body: object) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-  if (url.pathname === '/app') return json({ owner: { login: 'acme' }, client_id: 'Iv1.local' });
+  if (url.pathname === '/app') return json({ owner: { login: 'acme' }, client_id: 'Iv1.local', slug: 'darsena-local' });
   if (url.pathname === '/app/installations') return json([{ id: 1 }]);
   if (url.pathname === '/app/installations/1/access_tokens') return json({ token: 'local-installation' });
   if (url.pathname === '/installation/repositories') {

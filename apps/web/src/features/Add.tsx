@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { componentFrom, ComponentFields } from './ComponentFields.tsx';
 import { ProjectForm } from './ProjectForm.tsx';
+import { InstallRepos } from './InstallRepos.tsx';
 import { NewService } from './Services.tsx';
 import { KIND_LABEL } from './status.tsx';
 import { useLoad } from './useLoad.ts';
@@ -25,7 +26,12 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
 
   if (repos.error) return <Notice tone="danger">{repos.error}</Notice>;
   if (!repos.data) return <Loading />;
-  if (!repos.data.length) return <Muted>{t('The GitHub App is not installed on any repository.')}</Muted>;
+  if (!repos.data.length) return (
+    <>
+      <Muted>{t('The GitHub App is not installed on any repository.')}</Muted>
+      <InstallRepos onRefresh={repos.reload} />
+    </>
+  );
   const fromFile = (how ?? (hints?.composeFile ? 'compose' : 'form')) === 'compose';
 
   async function create(path: string, body: object) {
@@ -41,6 +47,7 @@ function RepoForm({ projectId, onCreated }: { projectId: string; onCreated: (app
     <>
       {failure && <Notice tone="danger">{failure}</Notice>}
       <SelectField name="repo" label={t('Repository')} options={repos.data.map((r) => ({ value: r.fullName, label: r.fullName }))} defaultValue={selected} onChange={setRepo} />
+      <InstallRepos onRefresh={repos.reload} />
       {!hints ? <Muted>{t('Reading the repository…')}</Muted> : (
         <>
           <Notice tone={hints.dockerfile ? 'success' : 'warning'}>
