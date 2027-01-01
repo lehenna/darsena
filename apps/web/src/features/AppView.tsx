@@ -41,7 +41,7 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
     <>
       <PageHeader title={data.slug} subtitle={service ? t(KIND_LABEL[data.repo.slice(8)]!) : data.repo} back={{ label: data.project.name, onClick: () => onBack(data.project.id) }} />
       <Tabs label={t('Environment')} value={environment.slug} onChange={setChosen} tabs={environments.data.map((e) => ({ value: e.slug, label: e.name }))} />
-      <AppStatus key={environment.slug} appId={data.id} environment={environment.slug} />
+      <AppStatus key={`status:${environment.slug}`} appId={data.id} environment={environment.slug} />
       <Tabs label={t('Section')} value={section} onChange={setSection} tabs={sections} />
       {error && <Notice tone="danger">{error}</Notice>}
       {section !== 'deploy' && section !== 'links' && data.components.length > 1 && (
