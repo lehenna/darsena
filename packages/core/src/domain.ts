@@ -112,6 +112,8 @@ export interface Component {
   releaseCommand?: string;
   /** A JSON file with a "version": a built image only changes when that version does. */
   versionFile?: string;
+  /** Build secrets the compose file names differently from the variable that holds them. */
+  buildSecrets?: Record<string, string>;
   /** Databases its compose file declares: each one is met by connecting a service of the panel. */
   requires?: Requirement[];
 }
@@ -147,11 +149,16 @@ export interface ClusterNode {
 export interface EnvVar { key: string; value: string; secret: boolean; build: boolean; updatedAt: string }
 export interface Repo { fullName: string; private: boolean }
 
-/** "http": Let's Encrypt over HTTP (public domain). "custom": certificate and key uploaded by the user. */
-export type TlsMode = 'http' | 'custom';
+/**
+ * "http": Let's Encrypt over HTTP (public domain). "custom": certificate and key uploaded by the user.
+ * "dns": Let's Encrypt proving control of the zone, which also works for private domains.
+ */
+export type TlsMode = 'http' | 'custom' | 'dns';
+/** Access to one domain's zone, and what happened the last time its certificate was asked for. */
+export interface DnsAccess { token: string; triedAt?: string; error?: string }
 export interface CertificatePair { certificate: string; privateKey: string }
 export interface CertificateInfo { names: string[]; expiresAt: string }
-export interface Domain { id: string; name: string; environments: Environment[]; tls: TlsMode; custom?: CertificatePair & CertificateInfo }
+export interface Domain { id: string; name: string; environments: Environment[]; tls: TlsMode; custom?: CertificatePair & CertificateInfo; dns?: DnsAccess }
 
 /** A wildcard covers one level: *.a.com matches x.a.com, not y.x.a.com. */
 export const covers = (names: string[], host: string) =>

@@ -169,4 +169,13 @@ export const migrations: string[] = [
     PRIMARY KEY (app_id, environment, key)
   );
   `,
+  `
+  CREATE TABLE domains_new (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, environments TEXT NOT NULL,
+    tls TEXT NOT NULL CHECK (tls IN ('http','custom','dns')), custom_enc BLOB, dns_enc BLOB
+  );
+  INSERT INTO domains_new SELECT id, name, environments, tls, custom_enc, NULL FROM domains;
+  DROP TABLE domains;
+  ALTER TABLE domains_new RENAME TO domains;
+  `,
 ];

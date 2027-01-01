@@ -1,5 +1,5 @@
 import type { Domain, EnvironmentDef } from '@deploy/contracts';
-import { Button, CheckField, Chip, DataTable, Empty, Form, formatDate, IconButton, Listed, Modal, msg, Muted, Notice, PageHeader, Row, SelectField, t, TextArea, TextField } from '@deploy/ui';
+import { Button, CheckField, Chip, DataTable, Empty, Form, formatDate, IconButton, Listed, Modal, msg, Muted, Notice, PageHeader, Row, SecretField, SelectField, t, TextArea, TextField } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { ConfirmAction } from './ConfirmAction.tsx';
@@ -7,20 +7,24 @@ import { PLACES } from './glossary.ts';
 import { Topic } from './help.tsx';
 import { useLoad } from './useLoad.ts';
 
-const TLS = { http: msg("Automatic (Let's Encrypt)"), custom: msg('Own certificate') };
+const TLS = { http: msg("Automatic (Let's Encrypt)"), dns: msg("Automatic over DNS (Let's Encrypt)"), custom: msg('Own certificate') };
 
 function urgency(days: number) {
   if (days < 7) return 'bad';
   return days < 30 ? 'warn' : 'ok';
 }
 
-function Expiry({ date }: { date: string }) {
-  const days = Math.floor((Date.parse(date) - Date.now()) / 86_400_000);
-  return <Chip tone={urgency(days)}>{t('Own · expires {date}', { date: formatDate(date) })}</Chip>;
+function Certificate({ domain }: { domain: Domain }) {
+  const { certificate, certificateError, tls } = domain;
+  if (certificateError) return <><Chip tone="bad">{t('Certificate failed')}</Chip><Muted>{certificateError}</Muted></>;
+  if (!certificate) return <Chip tone={tls === 'dns' ? 'busy' : 'ok'}>{tls === 'dns' ? t('Asking for the certificate') : t(TLS[tls])}</Chip>;
+  const days = Math.floor((Date.parse(certificate.expiresAt) - Date.now()) / 86_400_000);
+  const date = formatDate(certificate.expiresAt);
+  return <Chip tone={urgency(days)}>{tls === 'dns' ? t('Automatic · expires {date}', { date }) : t('Own · expires {date}', { date })}</Chip>;
 }
 
 export function Domains() {
-  const { data, error, act } = useLoad<Domain[]>('/domains');
+  const { data, error, act } = useLoad<Domain[]>('/domains', 5000);
   const environments = useLoad<EnvironmentDef[]>('/environments');
   const [editing, setEditing] = useState<Domain | 'new'>();
   const [removing, setRemoving] = useState<Domain>();
@@ -29,7 +33,7 @@ export function Domains() {
   const create = <Button intent="primary" onClick={() => { setTls('custom'); setEditing('new'); }}>{t('Add domain')}</Button>;
 
   async function save(values: Record<string, string>) {
-    const body = { name: values.name, tls: values.tls, certificate: values.certificate || undefined, privateKey: values.privateKey || undefined, environments: environments.data!.map((e) => e.slug).filter((slug) => values[`env:${slug}`] === 'on') };
+    const body = { name: values.name, tls: values.tls, certificate: values.certificate || undefined, privateKey: values.privateKey || undefined, dnsToken: values.dnsToken || undefined, environments: environments.data!.map((e) => e.slug).filter((slug) => values[`env:${slug}`] === 'on') };
     if (await act(() => (current ? api('PUT', `/domains/${current.id}`, body) : api('POST', '/domains', body)))) setEditing(undefined);
   }
 
@@ -44,7 +48,7 @@ export function Domains() {
             id: d.id,
             cells: [
               d.name, d.environments.join(', ') || t('none'),
-              d.certificate ? <Expiry date={d.certificate.expiresAt} /> : <Chip tone="ok">{t(TLS[d.tls])}</Chip>,
+              <Certificate domain={d} />,
               <Row>
                 <Button onClick={() => { setTls(d.tls); setEditing(d); }}>{t('Edit')}</Button>
                 <IconButton icon="remove" intent="danger" label={t('Delete {name}', { name: d.name })} onClick={() => setRemoving(d)} />
@@ -61,14 +65,21 @@ export function Domains() {
               {environments.data.map((e) => <CheckField key={e.slug} name={`env:${e.slug}`} label={t('Use in {environment}', { environment: e.name })} defaultChecked={current?.environments.includes(e.slug)} />)}
             </Row>
             <SelectField name="tls" label={t('Certificate')} defaultValue={current?.tls ?? 'custom'} onChange={setTls}
-              options={[{ value: 'custom', label: t(TLS.custom) }, { value: 'http', label: t(TLS.http) }]} />
-            {tls === 'custom' ? (
+              options={[{ value: 'custom', label: t(TLS.custom) }, { value: 'http', label: t(TLS.http) }, { value: 'dns', label: t(TLS.dns) }]} />
+            {tls === 'dns' && (
+              <>
+                <SecretField name="dnsToken" label={t('Cloudflare API token')} hint={current?.tls === 'dns' ? t('Empty: keeps the current token') : t('With Zone: Read and DNS: Edit on this zone only. Stored encrypted.')} />
+                <Muted>{t('For domains that are not public, such as those only reachable from Tailscale. The certificate covers the domain and one level below it.')}</Muted>
+              </>
+            )}
+            {tls === 'custom' && (
               <>
                 <TextArea name="certificate" label={t('Certificate (PEM)')} hint={current?.certificate ? t('Empty: keeps the current certificate') : t('With the chain, from -----BEGIN CERTIFICATE-----')} />
                 <TextArea name="privateKey" label={t('Private key (PEM)')} hint={current?.certificate ? t('Empty: keeps the current key') : t('Without a passphrase. It is stored encrypted and never shown again.')} />
                 <Muted>{t("A Cloudflare origin certificate only works with Cloudflare's proxy turned on.")}</Muted>
               </>
-            ) : <Muted>{t("The domain must point to the server's public IP.")}</Muted>}
+            )}
+            {tls === 'http' && <Muted>{t("The domain must point to the server's public IP.")}</Muted>}
             <div><Button intent="primary" submit>{t('Save')}</Button></div>
           </Form>
         </Modal>

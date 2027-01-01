@@ -32,8 +32,13 @@ The owner can change the GitHub App later under *Settings*.
 
 ## Domains and certificates
 
-Register each domain under *Domains* and choose automatic (Let's Encrypt over HTTP, for public sites) or your own
-certificate and key, such as a Cloudflare origin certificate (valid only behind its proxy).
+Register each domain under *Domains* and choose its certificate:
+
+- **Automatic:** Let's Encrypt over HTTP, for public sites.
+- **Automatic over DNS:** for private domains, e.g. ones that point to a Tailscale address. Needs a Cloudflare API token
+  with *Zone: Read* and *DNS: Edit* on that zone only, kept encrypted per domain. The certificate covers the domain and
+  one level below it: register `quality.example.com` on its own to publish `api.quality.example.com`.
+- **Own certificate:** certificate and key, such as a Cloudflare origin certificate (valid only behind its proxy).
 
 ## Uninstall
 

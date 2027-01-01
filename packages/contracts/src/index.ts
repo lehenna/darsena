@@ -127,6 +127,7 @@ export const componentSchema = z.object({
   hostname: z.string().trim().max(63).regex(/^(?:[A-Za-z0-9-]|\{\{\.(?:Task\.Slot|Service\.Name|Node\.Hostname)\}\})+$/, ISSUES.hostname).optional().or(z.literal('').transform(() => undefined)),
   releaseCommand: z.string().trim().max(1000).optional().transform((v) => v || undefined),
   versionFile: repoPath.optional(),
+  buildSecrets: z.record(z.string().regex(/^[A-Za-z_][\w.-]*$/, ISSUES.variable), z.string().regex(/^[A-Za-z_]\w*$/, ISSUES.variable)).optional(),
   requires: z.array(z.object({
     service: slug, kind: z.enum(['postgres', 'mysql', 'mariadb', 'mongodb', 'redis']), tag: z.string().max(100),
     variable: z.string().regex(/^[A-Za-z_]\w*$/, ISSUES.variable),
@@ -157,7 +158,8 @@ export const availabilitySchema = z.object({ availability: z.enum(['active', 'dr
 export const domainSchema = z.object({
   name: hostname,
   environments: z.array(slug).min(1, ISSUES.environments).transform((list) => [...new Set(list)]),
-  tls: z.enum(['http', 'custom']),
+  tls: z.enum(['http', 'custom', 'dns']),
+  dnsToken: z.string().trim().max(200).optional().transform((v) => v || undefined),
   certificate: z.string().trim().max(20_000).optional(),
   privateKey: z.string().trim().max(10_000).optional(),
 });
@@ -233,7 +235,7 @@ export type ApiScope = z.infer<typeof apiTokenSchema>['scope'];
 export interface ApiToken { id: string; name: string; scope: ApiScope; createdAt: string; expiresAt?: string; lastUsedAt?: string }
 
 export interface AuditEntry { at: string; login?: string; action: string; target: string }
-export interface Domain { id: string; name: string; environments: string[]; tls: 'http' | 'custom'; certificate?: { names: string[]; expiresAt: string } }
+export interface Domain { id: string; name: string; environments: string[]; tls: 'http' | 'custom' | 'dns'; certificate?: { names: string[]; expiresAt: string }; certificateError?: string }
 export interface Project { id: string; slug: string; name: string }
 export interface AppSummary { id: string; slug: string; repo: string; composeFile?: string }
 export interface AppRef { id: string; name: string }
@@ -244,7 +246,7 @@ export interface ComponentDetail {
   fixedTag?: string; dockerfile: string; context: string; updateOrder: 'start-first' | 'stop-first'; volumePath?: string;
   command?: string; healthcheck?: { command: string; intervalSeconds: number; startSeconds: number }; stopGraceSeconds?: number;
   sharedNetwork?: boolean; files?: { path: string; content: string }[];
-  target?: string; buildArgs?: Record<string, string>; defaults?: Record<string, string>; hostname?: string; releaseCommand?: string; versionFile?: string;
+  target?: string; buildArgs?: Record<string, string>; defaults?: Record<string, string>; hostname?: string; releaseCommand?: string; versionFile?: string; buildSecrets?: Record<string, string>;
   environments: Record<string, { domain?: string; aliases: string[]; volumeName?: string; replicas: number; revision: number; tailnetOnly: boolean; node?: string; failover: boolean }>;
 }
 export interface AppDetail extends AppSummary { project: Project; components: ComponentDetail[] }

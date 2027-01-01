@@ -174,8 +174,6 @@ function applyChange({ now }: Deps, change: EnvChange, saved: EnvVar[], put: (va
     if (value === undefined && (!before || (before.secret && !secret))) {
       throw new DomainError('value_required', 'Enter the value of {key}.', { key });
     }
-    // A build argument stays written in the image: it cannot be secret.
-    if (build && secret) throw new DomainError('invalid_config', '{key}: a build variable cannot be secret.', { key });
     put({ key, value: value ?? before!.value, secret, build, updatedAt: now().toISOString() });
   }
   for (const key of change.remove) remove(key);

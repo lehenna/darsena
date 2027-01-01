@@ -55,7 +55,7 @@ const TOPICS = {
   },
   domains: {
     title: msg('Which certificate do I choose?'),
-    body: [msg("Automatic: for domains pointing to the server's public IP. Own: you paste certificate and key, for example a Cloudflare origin certificate (only valid with their proxy turned on).")],
+    body: [msg("Automatic: for domains pointing to the server's public IP. Automatic over DNS: for private ones, with a Cloudflare token for the zone. Own: you paste certificate and key, for example a Cloudflare origin certificate (only valid with their proxy turned on).")],
     links: [LINKS.origin],
   },
   resources: {

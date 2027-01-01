@@ -1,5 +1,5 @@
 import { DomainError, type BlobgateGateway, type Resources } from '@deploy/core';
-import { REVISION_LABEL, type Builder, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
+import { REVISION_LABEL, type Builder, type CertificateIssuer, type Certificates, type ClusterNode, type BuildRequest, type LocalImage, type Orchestrator, type Registry, type Runner, type ServiceSpec, type TaskRequest } from '@deploy/core';
 
 /** In-memory Docker, registry and Blobgate, for tests and the demo. Whoever uses them can move their state. */
 export function fakeInfra() {
@@ -61,6 +61,13 @@ export function fakeInfra() {
     inspect: () => ({ names: ['example.com', '*.example.com'], expiresAt: '2041-01-01T00:00:00.000Z' }),
     publish: (list) => void published.splice(0, published.length, ...list.map((c) => c.name)),
   };
+  const issued: string[][] = [];
+  const issuer: CertificateIssuer = {
+    async issue(names) {
+      issued.push(names);
+      return { certificate: 'certificate', privateKey: 'key', accountKey: 'account' };
+    },
+  };
   const spaces: { slug: string; name: string; active: boolean }[] = [];
   const spaceUsers: { id: number; username: string; apiOnly: boolean }[] = [];
   const blobgate: BlobgateGateway = {
@@ -91,5 +98,5 @@ export function fakeInfra() {
     createNetwork: async (name) => void networks.push({ id: `n-${name}`, name, users: [] }),
     removeNetwork: async (id) => drop(networks, (n) => n.id === id),
   };
-  return { resources, blobgate, spaces, spaceUsers, cluster, placed, certificates, published, docker, registry, builder, builds, runner, tasks, services, state };
+  return { resources, blobgate, spaces, spaceUsers, cluster, placed, certificates, published, issuer, issued, docker, registry, builder, builds, runner, tasks, services, state };
 }

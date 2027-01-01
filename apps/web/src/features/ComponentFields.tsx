@@ -63,7 +63,7 @@ export const componentFrom = (values: Record<string, string>, name = values.name
   const { command, stopGraceSeconds, healthCommand, healthInterval, healthStart } = values;
   const all = {
     name, image, internalPort, source, tagTemplate, fixedTag, dockerfile, context, updateOrder, volumePath, command, stopGraceSeconds,
-    target, versionFile, releaseCommand, hostname, buildArgs: current?.buildArgs, defaults: current?.defaults,
+    target, versionFile, releaseCommand, hostname, buildArgs: current?.buildArgs, buildSecrets: current?.buildSecrets, defaults: current?.defaults,
   };
   const files = [0, 1, 2, 3, 4].flatMap((i) => (values[`filePath${i}`] ? [{ path: values[`filePath${i}`]!, content: values[`fileContent${i}`] ?? '' }] : []));
   return {

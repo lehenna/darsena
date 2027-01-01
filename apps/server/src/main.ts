@@ -1,7 +1,7 @@
 import { createServer } from 'node:https';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { collectImages, issueBootstrapToken, panelTick, publishCertificates, reconcilePlacement, sweepNodes, tick } from '@deploy/core';
+import { collectImages, issueBootstrapToken, panelTick, publishCertificates, reconcilePlacement, renewCertificates, sweepNodes, tick } from '@deploy/core';
 import { createApp } from './app.ts';
 import { compose } from './compose.ts';
 import { loadConfig } from './config.ts';
@@ -23,6 +23,8 @@ publishCertificates(deps);
 // Scheduled jobs, backups and expiry of copies.
 let ticking = false;
 setInterval(() => {
+  // Apart from the jobs: an issuance waits for DNS and has its own guard.
+  renewCertificates(deps).catch((error: Error) => console.error(`Certificates: ${error.message}`));
   if (ticking) return;
   ticking = true;
   tick(deps)

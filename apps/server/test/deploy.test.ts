@@ -10,7 +10,7 @@ import { sqliteStore } from '@deploy/adapter-db';
 import { demux, serviceBody } from '../../../packages/adapter-docker/src/index.ts';
 import {
   collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, deploymentLog, serviceLogs, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
-  createComposeApp, importData, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
+  createComposeApp, renewCertificates, importData, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
 } from '@deploy/core';
 import { fakeInfra } from '@deploy/adapter-memory';
 import { certificateFiles } from '../src/certificates.ts';
@@ -38,6 +38,7 @@ function setup(over: Partial<NewComponent> = {}) {
     blobgate: infra.blobgate,
     resources: infra.resources,
     certificates: infra.certificates,
+    issuer: infra.issuer,
     github: { commitOf: async () => 'abc123', cloneToken: async () => 'clone-secret' } as unknown as Deps['github'],
   };
   deps.store.saveInstallation({ org: 'o', appId: 1, clientId: 'c', clientSecret: 's', privateKey: pem, registryUser: 'u', registryToken: 'ghcr-secret' });
@@ -111,7 +112,41 @@ test('the panel builds once per environment and variables, without leaking token
   await environmentState(deps, admin, app.id, 'quality');
   await (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
   assert.equal(infra.builds.length, 1, 'the published image is reused');
-  assert.throws(() => env('x', 1, true) && patchEnv(deps, admin, deps.store.components(app.id)[0]!.id, 'quality', { revision: 2, set: [{ key: 'S', value: 'v', secret: true, build: true }], remove: [] }), /secret/);
+});
+
+test('a secret build variable reaches the build as a secret and changing it rebuilds', async () => {
+  const { deps, infra, admin, app, component } = setup({ source: 'build', buildSecrets: { npm_token: 'NPM_TOKEN' } });
+  const send = async () => (await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' })).done;
+  await assert.rejects(send(), /needs the build variable/);
+  const put = (value: string, revision: number) =>
+    patchEnv(deps, admin, component.id, 'quality', { revision, set: [{ key: 'NPM_TOKEN', value, secret: true, build: true }], remove: [] });
+  put('first-token', 0);
+  await send();
+  assert.deepEqual(infra.builds[0]!.args, {});
+  assert.deepEqual(infra.builds[0]!.secrets, { NPM_TOKEN: 'first-token', npm_token: 'first-token' });
+  assert.equal(infra.services.get('osu_web_api_quality')!.env.NPM_TOKEN, undefined);
+  await environmentState(deps, admin, app.id, 'quality');
+  put('second-token', 1);
+  await send();
+  assert.equal(infra.builds.length, 2);
+});
+
+test('a domain over DNS asks for a wildcard certificate, retries later and hides its token', async () => {
+  const { deps, infra, admin } = setup();
+  const save = () => saveDomain(deps, admin, { name: 'private.example.com', environments: ['quality'], tls: 'dns', dnsToken: 'dns-secret' });
+  deps.issuer = { issue: async () => { throw new Error('denied for dns-secret'); } };
+  assert.ok(!JSON.stringify(save()).includes('dns-secret'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(listDomains(deps).find((d) => d.name === 'private.example.com')!.certificateError, 'denied for ***');
+
+  deps.issuer = infra.issuer;
+  await renewCertificates(deps);
+  assert.equal(infra.issued.length, 0, 'a failure is not retried at once');
+  const id = listDomains(deps).find((d) => d.name === 'private.example.com')!.id;
+  saveDomain(deps, admin, { name: 'private.example.com', environments: ['quality'], tls: 'dns' }, id);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(infra.issued, [['private.example.com', '*.private.example.com']]);
+  assert.ok(infra.published.includes('private.example.com'));
 });
 
 test('a database with a volume is backed up and the copies expire', async () => {

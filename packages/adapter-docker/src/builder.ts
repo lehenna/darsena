@@ -16,9 +16,14 @@ const TIMEOUT = 45 * 60_000;
 export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [] }, limits = { memory: '2g', cpus: 1.5 }): Builder {
   const cache = (image: string) => `type=registry,ref=${image}:buildcache`;
   return {
-    async build({ image, tag, repo, ref, gitToken, dockerfile, context, args, target, cacheFrom, auth, onLog }) {
+    async build({ image, tag, repo, ref, gitToken, dockerfile, context, args, secrets = {}, target, cacheFrom, auth, onLog }) {
       const config = await mkdtemp(join(tmpdir(), 'build-'));
-      const env = { ...process.env, DOCKER_CONFIG: config, GIT_AUTH_TOKEN: gitToken, BUILDKIT_PROGRESS: 'plain' };
+      // Secrets travel in the environment of the CLI, never in its arguments.
+      const hidden = Object.entries(secrets).map(([id, value], i) => ({ id, value, variable: `BUILD_SECRET_${i}` }));
+      const env = {
+        ...process.env, DOCKER_CONFIG: config, GIT_AUTH_TOKEN: gitToken, BUILDKIT_PROGRESS: 'plain',
+        ...Object.fromEntries(hidden.map((s) => [s.variable, s.value])),
+      };
       const run = (parameters: string[]) =>
         new Promise<void>((resolve, reject) => {
           const child = spawn(cli.command, [...cli.prefix, ...parameters], { env, stdio: ['ignore', 'pipe', 'pipe'], timeout: TIMEOUT });
@@ -36,6 +41,7 @@ export function dockerCliBuilder(cli: DockerCli = { command: 'docker', prefix: [
           const subdirectory = context === '.' ? '' : context;
           await run(['buildx', 'build', '--builder', name, '--push', '--provenance=false',
             '--secret', 'id=GIT_AUTH_TOKEN,env=GIT_AUTH_TOKEN', '--file', dockerfile, '--tag', `${image}:${tag}`,
+            ...hidden.flatMap((s) => ['--secret', `id=${s.id},env=${s.variable}`]),
             ...Object.entries(args).flatMap(([key, value]) => ['--build-arg', `${key}=${value}`]),
             ...(target ? ['--target', target] : []),
             ...cacheFrom.flatMap((from) => ['--cache-from', cache(from)]),
