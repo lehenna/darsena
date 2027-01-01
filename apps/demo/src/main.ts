@@ -20,4 +20,4 @@ let session = '';
 await seed(server, deps, (claim) => (session = signIn(deps, OWNER, claim).session));
 installNetwork(server, session);
 await import('../../web/src/main.tsx');
-notice(t('Demo: everything is simulated and resets when you reload.'));
+notice(() => t('Demo: everything is simulated and resets when you reload.'));

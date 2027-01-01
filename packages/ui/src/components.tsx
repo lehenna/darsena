@@ -9,7 +9,7 @@ import {
 import { apply, openDialog, read } from '@sillarui/core';
 import { Harbor, Icon, Logo, type IconName } from './icons.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { chooseLanguage, language, LANGUAGES, t } from './i18n.ts';
+import { chooseLanguage, LANGUAGES, t, useLanguage } from './i18n.ts';
 
 /** Dark unless the person chose light; the choice is kept in a cookie. */
 export function initTheme() {
@@ -17,15 +17,23 @@ export function initTheme() {
   apply({ ...saved, theme: saved.theme === 'light' ? 'light' : 'dark' });
 }
 const ThemeSwitch = () => <ThemeToggle label={t('Switch between dark and light theme')} />;
-const LanguageSwitch = () => (
-  <div className="ui-languages" role="group" aria-label={t('Language')}>
-    {LANGUAGES.map(({ code, name }) => (
-      <button key={code} type="button" className="ui-toggle" aria-pressed={code === language} aria-label={name} title={name} onClick={() => chooseLanguage(code)}>
-        {code.toUpperCase()}
-      </button>
-    ))}
-  </div>
-);
+function LanguageSwitch() {
+  const current = useLanguage();
+  return (
+    <DropdownMenuRoot placement="bottom">
+      <DropdownMenuTrigger target="ui-language-menu" variant="ghost" aria-label={`${t('Language')}: ${current.toUpperCase()}`}>
+        {current.toUpperCase()}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent id="ui-language-menu">
+        {LANGUAGES.map(({ code, name }) => (
+          <DropdownMenuItem key={code} aria-current={code === current ? 'true' : undefined} onClick={() => chooseLanguage(code)}>
+            <span className="ui-language" lang={code}>{name}{code === current && <span aria-hidden="true">✓</span>}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
+  );
+}
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 interface Field { name: string; label: string; hint?: string; required?: boolean; defaultValue?: string }
