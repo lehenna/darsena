@@ -18,6 +18,7 @@ export const ISSUES = {
   tag: 'Invalid tag',
   absolutePath: 'Invalid absolute path',
   repo: 'Use the organization/repository format',
+  workflow: 'Choose workflow files from .github/workflows',
   domain: 'Invalid domain',
   volumeName: 'Invalid volume name',
   server: 'Invalid server',
@@ -147,6 +148,11 @@ export const appSchema = z.object({
   repo: z.string().trim().max(140).regex(/^[\w.-]+\/[\w.-]+$/, ISSUES.repo),
   components: z.array(componentSchema).min(1).max(20),
 });
+/** Empty: automatic CI. */
+export const ciSchema = z.object({
+  workflows: z.array(z.string().max(200).regex(/^\.github\/workflows\/[^/@]+\.ya?ml$/, ISSUES.workflow)).max(20)
+    .transform((list) => [...new Set(list)]),
+});
 const hostname = z.string().trim().toLowerCase().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, ISSUES.domain);
 export const configSchema = z.object({
   domain: hostname.optional(),
@@ -240,7 +246,8 @@ export interface ApiToken { id: string; name: string; scope: ApiScope; createdAt
 export interface AuditEntry { at: string; login?: string; action: string; target: string }
 export interface Domain { id: string; name: string; environments: string[]; tls: 'http' | 'custom' | 'dns'; certificate?: { names: string[]; expiresAt: string }; certificateError?: string }
 export interface Project { id: string; slug: string; name: string }
-export interface AppSummary { id: string; slug: string; repo: string; composeFile?: string }
+export interface AppSummary { id: string; slug: string; repo: string; composeFile?: string; ciWorkflows: string[] }
+export interface Workflow { name: string; path: string }
 export interface AppRef { id: string; name: string }
 export interface ProjectDetail extends Project { apps: AppSummary[] }
 export type ComponentInput = z.input<typeof componentSchema>;

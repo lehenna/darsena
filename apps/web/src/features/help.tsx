@@ -13,6 +13,7 @@ export const LINKS = {
   mariadb: link(msg('MariaDB documentation'), 'https://mariadb.com/kb/en/documentation/'),
   mongodb: link(msg('MongoDB manual'), 'https://www.mongodb.com/docs/manual/'),
   redis: link(msg('Redis documentation'), 'https://redis.io/docs/latest/'),
+  workflows: link(msg('About GitHub Actions workflows'), 'https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows'),
 };
 
 const TOPICS = {
@@ -28,6 +29,13 @@ const TOPICS = {
     body: [msg('The image is pulled, the new replicas start and only then the old ones are removed. If they do not start, it rolls back.'),
       msg('Apps come from a GitHub release. Databases use a fixed version.')],
     links: [LINKS.releases, LINKS.swarm],
+  },
+  ci: {
+    title: msg('Which workflows are the CI?'),
+    body: [msg('Automatic: everything that a push or a pull request runs on the commit has to pass.'),
+      msg('Chosen workflows: each one needs a passing run on the commit, and one that did not run blocks the deploy. Avoid workflows with path filters or only called by other workflows.'),
+      msg('It only applies in environments that require passing CI. In private repositories the App needs the Actions: read permission.')],
+    links: [LINKS.workflows],
   },
   connections: {
     title: msg('What is a connection?'),

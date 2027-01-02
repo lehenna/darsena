@@ -1,13 +1,13 @@
 import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import {
-  appSchema, composeAppSchema, githubAppSchema, requirementSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
+  appSchema, ciSchema, composeAppSchema, githubAppSchema, requirementSchema, componentSchema, configSchema, confirmSchema, deploySchema, availabilitySchema, connectSchema, serviceSchema, domainSchema, environmentSchema, environmentSlugSchema,
   blobgateAccessSchema, resourceKindSchema, resourceNameSchema, envPatchSchema, jobSchema, panelBackupSchema, projectSchema, registrySchema, registryAssignSchema, restartSchema,
 } from '@deploy/contracts';
 import {
   addComponent, githubAppSettings, replaceGitHubApp, listRequirements, meetRequirement, createComposeApp, getSharedEnv, importData, patchSharedEnv, deploymentLog, createApp, createProject, deleteApp, deleteDomain, deleteEnvironment, deleteJob, deleteProject, deploy,
   environmentState, getApp, getEnv, getProject, listApps, listDomains, listEnvironments, listJobs, listProjects, listReleases, patchEnv,
-  createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, listRegistries, deleteRegistry, registryChoice, assignRegistry, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
+  createResource, listResources, removeResource, blobgateSummary, removeBlobgateAccess, saveBlobgateAccess, joinCommand, listNodes, removeNode, setNodeAvailability, connect, createService, deployPending, disconnect, inspectRepo, listConnections, overview, SERVICES, listWorkflows, setCiWorkflows, listRegistries, deleteRegistry, registryChoice, assignRegistry, requireRole, restartComponent, rollback, runNow, saveDomain, saveEnvironment, saveJob, serviceLogs, updateComponent,
   updateConfig, saveRegistry, auditLog, panelBackupSettings, restoreRun, savePanelBackup, startPanelBackup, type Deps, type User,
 } from '@deploy/core';
 
@@ -166,6 +166,12 @@ export function catalogRoutes(api: Api, deps: Deps, body: Body) {
     return c.body(null, 204);
   });
 
+  api.get('/apps/:id/workflows', async (c) => c.json(await listWorkflows(deps, c.get('user'), c.req.param('id'))));
+  api.put('/apps/:id/ci', async (c) => {
+    const { workflows } = await body(c, ciSchema);
+    setCiWorkflows(deps, c.get('user'), c.req.param('id'), workflows);
+    return c.body(null, 204);
+  });
   api.get('/apps/:id/releases', async (c) => c.json(await listReleases(deps, c.get('user'), c.req.param('id'))));
   api.get('/apps/:id/:environment/state', async (c) =>
     c.json(await environmentState(deps, c.get('user'), c.req.param('id'), environment(c.req.param('environment')))));

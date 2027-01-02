@@ -39,6 +39,7 @@ function harness() {
       releases: async () => [],
       commitOf: async () => 'abc123',
       checks: async () => ({ ok: true, detail: '' }),
+      workflows: async () => [{ name: 'CI', path: '.github/workflows/ci.yml' }],
       cloneToken: async () => 'clone-token',
       file: async () => undefined,
     },
@@ -127,6 +128,21 @@ test('the server only listens on Tailscale and on uncommon ports', () => {
   assert.throws(() => loadConfig({ ...env, BIND_ADDR: '127.0.0.1' }), /Tailscale/);
   assert.throws(() => loadConfig({ ...env, BIND_ADDR: '100.100.100.1', PORT: '8080' }), /PORT/);
   assert.equal(loadConfig({ ...env, BIND_ADDR: '100.100.100.1' }).publicUrl, 'http://100.100.100.1:38472');
+});
+
+test('the CI workflows of an app are listed and chosen through the API', async () => {
+  const { browser, login, deps } = harness();
+  const ana = browser();
+  await ana('POST', '/setup', form(issueBootstrapToken(deps)!));
+  await login(ana, 'ana');
+  const project = (await (await ana('POST', '/projects', { slug: 'p', name: 'P' })).json()) as { id: string };
+  const created = (await (await ana('POST', `/projects/${project.id}/apps`, { slug: 'web', repo: 'acme/web', components: [{ name: 'web', image: 'ghcr.io/acme/web' }] })).json()) as { id: string };
+  assert.deepEqual(await (await ana('GET', `/apps/${created.id}/workflows`)).json(), [{ name: 'CI', path: '.github/workflows/ci.yml' }]);
+  for (const path of ['ci.yml', '.github/workflows/../x.yml', '.github/workflows/ci.txt']) {
+    assert.equal((await ana('PUT', `/apps/${created.id}/ci`, { workflows: [path] })).status, 422, path);
+  }
+  assert.equal((await ana('PUT', `/apps/${created.id}/ci`, { workflows: ['.github/workflows/ci.yml'] })).status, 204);
+  assert.deepEqual(((await (await ana('GET', `/apps/${created.id}`)).json()) as { ciWorkflows: string[] }).ciWorkflows, ['.github/workflows/ci.yml']);
 });
 
 test('variables: secrets are never read back and changes do not overwrite each other', async () => {

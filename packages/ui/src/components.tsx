@@ -4,7 +4,7 @@
  */
 import {
   Alert, AppShell, Button as SlButton, Card, Checkbox, Collapsible, ConfirmDialog as SlConfirm,
-  Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Select, Spinner, Stack as SlStack, Text, Textarea, ThemeToggle,
+  Dialog as SlDialog, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger, Heading, Input, PasswordInput, Segmented, Select, Spinner, Stack as SlStack, SwitchGroup, Text, Textarea, ThemeToggle,
 } from '@sillarui/react';
 import { apply, currentTheme, enableFeedback, openDialog, playSound, read, update } from '@sillarui/core';
 import { msg } from '@deploy/contracts';
@@ -105,6 +105,29 @@ export const SelectField = (p: Field & { options: { value: string; label: string
 export const CheckField = ({ name, label, defaultChecked }: { name: string; label: string; defaultChecked?: boolean }) => (
   <Checkbox name={name} label={label} defaultChecked={defaultChecked} />
 );
+
+/** One of a few options, all in view. */
+export function SegmentedField<T extends string>({ name, label, options, value, onChange }: {
+  name: string; label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void;
+}) {
+  return (
+    <Segmented name={name} legend={label} options={options} value={value}
+      onChange={(event: FormEvent) => onChange((event.target as HTMLInputElement).value as T)} />
+  );
+}
+
+/** Things that can each be turned on; reports the one that changed. */
+export function SwitchList({ label, items, onChange }: {
+  label: string; items: { name: string; label: string; checked: boolean }[]; onChange: (name: string, checked: boolean) => void;
+}) {
+  return (
+    <SwitchGroup legend={label} items={items}
+      onChange={(event: FormEvent) => {
+        const { name, checked } = event.target as HTMLInputElement;
+        onChange(name, checked);
+      }} />
+  );
+}
 
 /** A form that hands over its fields as an object. */
 export function Form({ onSubmit, children }: { onSubmit: (values: Record<string, string>, form: HTMLFormElement) => void; children: ReactNode }) {

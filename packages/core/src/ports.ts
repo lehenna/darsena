@@ -2,7 +2,7 @@ import type { Message } from './message.ts';
 import type {
   ApiToken, BlobgateAccess,
   App, Component, ComponentConfig, Deployment, Domain, Environment, EnvironmentDef, EnvVar, GitHubApp, GitHubIdentity, Job,
-  JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, CertificatePair, RegistryToken, ServiceSpec, ServiceStatus, User,
+  JobRun, AuditEntry, Link, ClusterNode, CertificateInfo, PanelBackup, LocalImage, Project, RegistryAuth, Release, Repo, CertificatePair, RegistryToken, ServiceSpec, ServiceStatus, User, Workflow,
 } from './domain.ts';
 
 export interface CatalogStore {
@@ -21,6 +21,7 @@ export interface CatalogStore {
   apps(projectId: string): App[];
   app(id: string): App | undefined;
   insertApp(app: App): void;
+  setCiWorkflows(appId: string, workflows: string[]): void;
   deleteApp(id: string): void;
 
   components(appId: string): Component[];
@@ -221,8 +222,10 @@ export interface GitHubGateway {
   commitOf(appId: number, privateKey: string, repo: string, ref: string): Promise<string>;
   /** Temporary token to read the repository. */
   cloneToken(appId: number, privateKey: string, repo: string): Promise<string>;
-  /** State of a commit's checks (CI). */
-  checks(appId: number, privateKey: string, repo: string, sha: string): Promise<{ ok: boolean; detail: Message }>;
+  /** Active workflows of the repository. */
+  workflows(appId: number, privateKey: string, repo: string): Promise<Workflow[]>;
+  /** State of a commit's CI: the chosen workflow files, or every check when none is chosen. */
+  checks(appId: number, privateKey: string, repo: string, sha: string, workflows: string[]): Promise<{ ok: boolean; detail: Message }>;
 }
 
 export interface Certificates {

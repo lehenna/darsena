@@ -1,6 +1,7 @@
 import { canSee, isAdmin, requireApp, requireComponent, requireEnvironment, requireRole } from './access.ts';
 import { DomainError, type App, type Component, type Environment, type EnvVar, type User } from './domain.ts';
 import { addFromCompose, readCompose } from './manifest.ts';
+import { githubApp } from './deploy.ts';
 import { certificateFor } from './domains.ts';
 import { msg } from './message.ts';
 import type { Deps } from './ports.ts';
@@ -76,7 +77,7 @@ export function createApp(deps: Deps, actor: User, projectId: string, input: { s
   const create = () => {
     found(deps.store.project(projectId), msg('The project does not exist.'));
     if (deps.store.apps(projectId).some((a) => a.slug === input.slug)) throw new DomainError('conflict', 'An app with that identifier already exists.');
-    const app = { id: deps.tokens.id(), projectId, slug: input.slug, repo: input.repo, composeFile: input.composeFile };
+    const app = { id: deps.tokens.id(), projectId, slug: input.slug, repo: input.repo, composeFile: input.composeFile, ciWorkflows: [] };
     deps.store.insertApp(app);
     insertComponents(deps, app.id, input.components);
     audit(deps, actor, 'app.created', app.slug);
@@ -113,6 +114,23 @@ export function updateComponent(deps: Deps, actor: User, componentId: string, in
     const current = found(deps.store.component(componentId), msg('The component does not exist.'));
     deps.store.updateComponent({ ...normalize(input), name: current.name, id: current.id, appId: current.appId });
     audit(deps, actor, 'component.updated', current.name);
+  });
+}
+
+/** Workflows of the repository to choose the CI from. */
+export async function listWorkflows(deps: Deps, actor: User, appId: string) {
+  requireRole(actor, 'admin');
+  const app = found(deps.store.app(appId), msg('The app does not exist.'));
+  const { appId: id, privateKey } = githubApp(deps);
+  return deps.github.workflows(id, privateKey, app.repo);
+}
+
+export function setCiWorkflows(deps: Deps, actor: User, appId: string, workflows: string[]) {
+  requireRole(actor, 'admin');
+  deps.store.transaction(() => {
+    const app = found(deps.store.app(appId), msg('The app does not exist.'));
+    deps.store.setCiWorkflows(appId, workflows);
+    audit(deps, actor, 'app.ci_updated', `${app.slug}:${workflows.join(',') || 'automatic'}`);
   });
 }
 

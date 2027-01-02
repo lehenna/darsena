@@ -1,6 +1,7 @@
 import type { AppDetail, EnvironmentDef, Member, ProjectCard } from '@deploy/contracts';
 import { Chips, Loading, Notice, PageHeader, SelectField, t, Tabs } from '@deploy/ui';
 import { useState } from 'react';
+import { CiPanel } from './CiPanel.tsx';
 import { ConfigTab } from './ConfigTab.tsx';
 import { DeployTab } from './DeployTab.tsx';
 import { RegistrySelect } from './Registries.tsx';
@@ -64,6 +65,7 @@ export function AppView({ id, me, onBack }: { id: string; me: Member; onBack: (p
         <ConfigTab key={scope} app={data} component={component} environment={environment.slug} canEdit={admin} phrase={phrase} act={act}
           onDeleted={() => onBack(data.project.id)} />
       )}
+      {section === 'config' && !service && <CiPanel app={data} canEdit={admin} act={act} />}
       {section === 'jobs' && operate && (
         <JobsTab key={scope} component={component} environment={environment} canEdit={admin} phrase={phrase}
           canRun={admin || environment.deployRole === 'deployer'} />
