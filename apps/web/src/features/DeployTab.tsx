@@ -1,4 +1,4 @@
-import type { AppDetail, DeploymentStatus, EnvironmentDef, EnvironmentState, Release } from '@deploy/contracts';
+import type { AppDetail, DeploymentStatus, DeploymentSummary, EnvironmentDef, EnvironmentState, Release } from '@deploy/contracts';
 import { Badge, Button, DataTable, Empty, Form, formatDateTime, Loading, Modal, More, msg, Muted, Notice, Panel, SelectField, t } from '@deploy/ui';
 import { useState } from 'react';
 import { api } from '../api.ts';
@@ -13,6 +13,19 @@ const STATUS = {
   failed: [msg('Failed'), 'danger'],
   rolled_back: [msg('Rolled back'), 'danger'],
 } as const;
+
+/** Apps with fixed images have no release: their tag is empty. */
+function currentVersion(release: string | undefined) {
+  if (release === undefined) return t('No version running');
+  return release ? t('Current version: {release}', { release }) : t('Running');
+}
+
+function latestDeployment({ status, releaseTag }: DeploymentSummary) {
+  if (status === 'building' || status === 'running') {
+    return releaseTag ? t('Deploying {release}', { release: releaseTag }) : t('Deploying');
+  }
+  return releaseTag ? t('Last deploy: {release}', { release: releaseTag }) : t('Last deploy');
+}
 
 function ReleaseForm({ appId, onPick }: { appId: string; onPick: (tag: string) => void }) {
   const { data, error } = useLoad<Release[]>(`/apps/${appId}/releases`);
@@ -57,10 +70,12 @@ export function DeployTab({ app, environment, phrase, canDeploy, canReadLog }: {
           <div className="ui-bar">
             <div>
               <div className="ui-titled">
-                <strong>{data.liveRelease ? t('Running: {release}', { release: data.liveRelease }) : t('No version running')}</strong>
+                <strong>{currentVersion(data.liveRelease)}</strong>
+              </div>
+              <div className="ui-titled">
+                <Muted>{latestDeployment(latest)} · {latest.createdBy} · {formatDateTime(latest.createdAt)}</Muted>
                 <Badge tone={STATUS[latest.status][1]}>{t(STATUS[latest.status][0])}</Badge>
               </div>
-              <Muted>{t('Latest:')} {latest.releaseTag} · {latest.createdBy} · {formatDateTime(latest.createdAt)}</Muted>
             </div>
             {deployButton}
           </div>
