@@ -14,6 +14,9 @@ const profile = (user: { id: unknown; login: unknown; name?: unknown; avatar_url
 export interface GitHubUrls { web: string; api: string }
 export const GITHUB: GitHubUrls = { web: 'https://github.com', api: 'https://api.github.com' };
 
+/** Events that run CI by themselves; anything else, such as a manual release workflow, is not CI. */
+const CI_EVENTS = ['push', 'pull_request', 'pull_request_target', 'merge_group'];
+
 const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 export function appJwt(appId: number, privateKey: string, now = Date.now()): string {
@@ -50,13 +53,27 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
     return { authorization: `Bearer ${token.body.token}` };
   }
 
+  /**
+   * Check suites of workflows that are not CI. Only a run known to be one of those is left out: without the
+   * Actions: read permission (private repositories) nothing is, so every check keeps counting.
+   */
+  async function nonCiSuites(headers: { authorization: string }, repo: string, sha: string) {
+    const list = await call(`${urls.api}/repos/${repo}/actions/runs?head_sha=${sha}&per_page=100`, { headers });
+    if (!list.ok) return new Set<number>();
+    const runs = list.body.workflow_runs as { event: string; check_suite_id: number }[];
+    return new Set(runs.filter((r) => !CI_EVENTS.includes(r.event)).map((r) => r.check_suite_id));
+  }
+
   return {
     async checks(appId, privateKey, repo, sha) {
-      const list = await call(`${urls.api}/repos/${repo}/commits/${sha}/check-runs?per_page=100`, { headers: await repoToken(appId, privateKey, repo) });
+      const headers = await repoToken(appId, privateKey, repo);
+      const list = await call(`${urls.api}/repos/${repo}/commits/${sha}/check-runs?per_page=100`, { headers });
       if (!list.ok) throw new DomainError('github_error', 'Could not read CI. The App needs the Checks: read permission.');
-      const runs = list.body.check_runs as { name: string; status: string; conclusion: string | null }[];
+      const all = list.body.check_runs as { name: string; status: string; conclusion: string | null; check_suite?: { id: number } }[];
+      if (list.body.total_count > all.length) return { ok: false, detail: msg('it has more than 100 checks and they cannot all be reviewed.') };
+      const ignored = await nonCiSuites(headers, repo, sha);
+      const runs = all.filter((r) => !ignored.has(r.check_suite?.id ?? 0));
       if (!runs.length) return { ok: false, detail: msg('that commit has no checks.') };
-      if (list.body.total_count > runs.length) return { ok: false, detail: msg('it has more than 100 checks and they cannot all be reviewed.') };
       const bad = runs.filter((r) => r.status !== 'completed' || !['success', 'neutral', 'skipped'].includes(r.conclusion ?? ''));
       return { ok: !bad.length, detail: bad.map((r) => `${r.name} (${r.conclusion ?? r.status})`).join(', ') };
     },
