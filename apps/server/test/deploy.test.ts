@@ -10,7 +10,7 @@ import { sqliteStore } from '@deploy/adapter-db';
 import { demux, serviceBody } from '../../../packages/adapter-docker/src/index.ts';
 import {
   collectImages, createApp, createProject, deleteDomain, deploy, environmentState, listJobs, patchEnv, rollback, saveDomain, listDomains, createService, connect, disconnect, deploymentLog, serviceLogs, listConnections, overview, deleteApp, reconcilePlacement, setNodeAvailability, joinCommand, saveJob,
-  createComposeApp, renewCertificates, importData, assignRegistry, deleteRegistry, listRegistries, registryAuth, registryChoice, saveRegistry, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
+  createComposeApp, setCiWorkflows, renewCertificates, importData, assignRegistry, deleteRegistry, listRegistries, registryAuth, registryChoice, saveRegistry, listRequirements, meetRequirement, patchSharedEnv, tick, updateConfig, panelBackupSettings, restoreRun, runNow, savePanelBackup, startPanelBackup, type Deps, type NewComponent, type User,
 } from '@deploy/core';
 import { fakeInfra } from '@deploy/adapter-memory';
 import { certificateFiles } from '../src/certificates.ts';
@@ -277,6 +277,20 @@ test('environments that require CI reject a red commit', async () => {
   await assert.rejects(deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' }), /test \(failure\)/);
   ok = true;
   await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
+});
+
+test('CI is judged by the workflows the app chose, which persist', async () => {
+  const { deps, admin, app } = setup();
+  const quality = deps.store.environments().find((e) => e.slug === 'quality')!;
+  deps.store.saveEnvironment({ ...quality, requireChecks: true });
+  const asked: string[][] = [];
+  deps.github.checks = async (_id, _key, _repo, _sha, workflows) => (asked.push(workflows), { ok: true, detail: '' });
+  assert.deepEqual(deps.store.app(app.id)!.ciWorkflows, [], 'automatic by default');
+  assert.throws(() => setCiWorkflows(deps, { ...admin, role: 'deployer' }, app.id, []), /role/);
+  setCiWorkflows(deps, admin, app.id, ['.github/workflows/ci.yml']);
+  assert.deepEqual(deps.store.app(app.id)!.ciWorkflows, ['.github/workflows/ci.yml']);
+  await deploy(deps, admin, app.id, 'quality', { releaseTag: 'v1' });
+  assert.deepEqual(asked, [['.github/workflows/ci.yml']]);
 });
 
 test('an own certificate is published to disk, without exposing the key, and must cover the names', () => {

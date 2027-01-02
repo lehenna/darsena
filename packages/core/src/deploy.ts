@@ -49,7 +49,7 @@ async function plan(deps: Deps, app: App, projectSlug: string, environment: Envi
   const needsCommit = gated || components.some((c) => c.source === 'build' || (c.source === 'release' && c.tagTemplate.includes('{commit}')));
   const commit = releaseCommit || (needsCommit ? await github.commitOf(appId, privateKey, app.repo, releaseTag!) : '');
   if (gated) {
-    const checks = await github.checks(appId, privateKey, app.repo, commit);
+    const checks = await github.checks(appId, privateKey, app.repo, commit, app.ciWorkflows);
     if (!checks.ok) throw new DomainError('invalid_config', 'CI for {release} is not passing: {detail}', { release: releaseTag!, detail: checks.detail });
   }
   // Component names used by other apps of the project: there the short alias would be ambiguous.

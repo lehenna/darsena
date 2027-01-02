@@ -25,7 +25,8 @@ Files are kept in `/opt/darsena` (or `~/darsena`; `DARSENA_DIR` changes it). `DA
 1. Open the address the installer shows and paste the setup token.
 2. Create a GitHub App as the wizard explains, with **Contents**, **Metadata**, **Checks** and **Actions** read-only and
    the callback URL the wizard shows. *Actions* tells CI apart from manually run workflows when an environment requires
-   passing CI: public repositories work without it; in private ones, every check counts until it is granted.
+   passing CI, and lets each app choose which workflows are its CI (*Configuration* tab): public repositories work
+   without it; in private ones, every check counts until it is granted, and chosen workflows block the deploy.
 3. Sign in with GitHub. The first person becomes the owner; everyone else must be added under *Members*.
 4. To build or deploy private images, add a classic token with `write:packages` under *Settings*.
 

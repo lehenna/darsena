@@ -15,6 +15,9 @@ createServer((req, res) => {
     return json({ repositories: ['acme/landing', 'acme/ui', 'acme/tournaments'].map((full_name) => ({ full_name, private: true })) });
   }
   if (url.pathname.endsWith('/installation')) return json({ id: 1 });
+  if (url.pathname.endsWith('/actions/workflows')) {
+    return json({ workflows: [['CI', 'ci'], ['Desktop apps', 'desktop'], ['Lint', 'lint']].map(([name, file]) => ({ name, path: `.github/workflows/${file}.yml`, state: 'active' })) });
+  }
   if (url.pathname.endsWith('/releases')) {
     return json(['v0.3.0', 'v0.2.0'].map((tag_name) => ({ tag_name, name: tag_name, published_at: '2026-12-01T00:00:00Z', draft: false, prerelease: false })));
   }

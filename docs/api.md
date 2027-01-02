@@ -27,6 +27,8 @@ The token is shown once. It can expire, can be revoked, and every change made wi
 | `GET /projects`, `GET /apps` | List them. |
 | `GET /overview/{environment}` | Everything that runs in an environment and its state. |
 | `GET /apps/{id}/{environment}/state` | State of one app. |
+| `GET /apps/{id}/workflows` | Workflows of the app's repository. Needs the admin role. |
+| `PUT /apps/{id}/ci` | Choose the CI: `workflows` is a list of `.github/workflows/*.yml` paths; empty is automatic. |
 | `GET /deployments/{id}/log` | Steps of a deploy or build. |
 | `POST /apps/{id}/{environment}/deployments` | Deploy a release. |
 | `POST /apps/{id}/{environment}/restart` | Restart. |

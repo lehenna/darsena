@@ -20,7 +20,7 @@ function toMessage(value: SQLOutputValue): Message | undefined {
   }
 }
 const toProject = (r: Row): Project => ({ id: String(r.id), slug: String(r.slug), name: String(r.name) });
-const toApp = (r: Row): App => ({ id: String(r.id), projectId: String(r.project_id), slug: String(r.slug), repo: String(r.repo), composeFile: optional(r.compose_file) });
+const toApp = (r: Row): App => ({ id: String(r.id), projectId: String(r.project_id), slug: String(r.slug), repo: String(r.repo), composeFile: optional(r.compose_file), ciWorkflows: JSON.parse(String(r.ci_workflows)) as string[] });
 const toComponent = (r: Row): Component => ({ ...JSON.parse(String(r.spec)), id: String(r.id), appId: String(r.app_id), name: String(r.name) });
 const toEnvironment = (r: Row): EnvironmentDef => ({
   id: String(r.id), slug: String(r.slug), name: String(r.name), requiresConfirm: r.requires_confirm === 1,
@@ -122,7 +122,8 @@ export function catalogStore(db: DatabaseSync, box: Box): CatalogStore {
       const row = one('SELECT * FROM apps WHERE id = ?', id);
       return row && toApp(row);
     },
-    insertApp: (a) => run('INSERT INTO apps (id, project_id, slug, repo, compose_file) VALUES (?, ?, ?, ?, ?)', a.id, a.projectId, a.slug, a.repo, a.composeFile ?? null),
+    insertApp: (a) => run('INSERT INTO apps (id, project_id, slug, repo, compose_file, ci_workflows) VALUES (?, ?, ?, ?, ?, ?)', a.id, a.projectId, a.slug, a.repo, a.composeFile ?? null, JSON.stringify(a.ciWorkflows)),
+    setCiWorkflows: (appId, workflows) => run('UPDATE apps SET ci_workflows = ? WHERE id = ?', JSON.stringify(workflows), appId),
     deleteApp: (id) => run('DELETE FROM apps WHERE id = ?', id),
 
     components: (appId) => all('SELECT * FROM components WHERE app_id = ? ORDER BY name', appId).map(toComponent),

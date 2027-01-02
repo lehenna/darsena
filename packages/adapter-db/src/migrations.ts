@@ -185,4 +185,7 @@ export const migrations: string[] = [
   ALTER TABLE projects ADD COLUMN registry_id TEXT REFERENCES registry_tokens(id) ON DELETE SET NULL;
   ALTER TABLE apps ADD COLUMN registry_id TEXT REFERENCES registry_tokens(id) ON DELETE SET NULL;
   `,
+  `
+  ALTER TABLE apps ADD COLUMN ci_workflows TEXT NOT NULL DEFAULT '[]';
+  `,
 ];

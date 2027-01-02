@@ -38,6 +38,11 @@ const github: Deps['github'] = {
   releases: async () => ['v1.4.0', 'v1.3.2', 'v1.3.0'].map((tag, i) => ({ tag, name: tag, publishedAt: daysAgo(i * 6 + 1), prerelease: false })),
   commitOf: async () => '4f2a9c1d7b3e',
   checks: async () => ({ ok: true, detail: '' }),
+  workflows: async () => [
+    { name: 'CI', path: '.github/workflows/ci.yml' },
+    { name: 'Desktop apps', path: '.github/workflows/desktop.yml' },
+    { name: 'Lint', path: '.github/workflows/lint.yml' },
+  ],
   cloneToken: async () => 'demo',
   file: async (_appId, _key, _repo, path) => (path === 'Dockerfile' ? 'FROM node:26-alpine\nEXPOSE 3000\n' : undefined),
 };

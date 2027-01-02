@@ -1,5 +1,5 @@
 import { createPrivateKey, createSign } from 'node:crypto';
-import { DomainError, msg, type GitHubGateway } from '@deploy/core';
+import { DomainError, msg, type GitHubGateway, type Message } from '@deploy/core';
 
 export { ghcrRegistry } from './registry.ts';
 
@@ -13,6 +13,14 @@ const profile = (user: { id: unknown; login: unknown; name?: unknown; avatar_url
 
 export interface GitHubUrls { web: string; api: string }
 export const GITHUB: GitHubUrls = { web: 'https://github.com', api: 'https://api.github.com' };
+
+const PASSING = ['success', 'neutral', 'skipped'];
+const MAX_PAGES = 10;
+interface WorkflowRun { name: string; path: string; status: string; conclusion: string | null }
+
+const passed = ({ status, conclusion }: { status: string; conclusion: string | null }) =>
+  status === 'completed' && PASSING.includes(conclusion ?? '');
+const join = (items: Message[]) => items.reduce((first, second) => msg('{first}, {second}', { first, second }));
 
 /** Events that run CI by themselves; anything else, such as a manual release workflow, is not CI. */
 const CI_EVENTS = ['push', 'pull_request', 'pull_request_target', 'merge_group'];
@@ -64,9 +72,35 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
     return new Set(runs.filter((r) => !CI_EVENTS.includes(r.event)).map((r) => r.check_suite_id));
   }
 
+  /**
+   * Judges only the chosen workflows, by their newest run on the commit whatever started it. One without a run
+   * fails: a deploy is never let through on CI that did not happen.
+   */
+  async function chosenChecks(headers: { authorization: string }, repo: string, sha: string, workflows: string[]) {
+    const newest = new Map<string, WorkflowRun>();
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const list = await call(`${urls.api}/repos/${repo}/actions/runs?head_sha=${sha}&per_page=100&page=${page}`, { headers });
+      if (!list.ok) throw new DomainError('github_error', 'Could not read CI. The App needs the Actions: read permission.');
+      const runs = list.body.workflow_runs as WorkflowRun[];
+      // Newest first: the first run seen of a workflow is the one that counts.
+      for (const run of runs) {
+        const path = run.path.split('@')[0]!;
+        if (!newest.has(path)) newest.set(path, run);
+      }
+      if (runs.length < 100 || workflows.every((path) => newest.has(path))) break;
+    }
+    const bad = workflows.flatMap((path): Message[] => {
+      const run = newest.get(path);
+      if (!run) return [msg('{workflow} did not run on that commit', { workflow: path })];
+      return passed(run) ? [] : [`${run.name} (${run.conclusion ?? run.status})`];
+    });
+    return { ok: !bad.length, detail: bad.length ? join(bad) : '' };
+  }
+
   return {
-    async checks(appId, privateKey, repo, sha) {
+    async checks(appId, privateKey, repo, sha, workflows) {
       const headers = await repoToken(appId, privateKey, repo);
+      if (workflows.length) return chosenChecks(headers, repo, sha, workflows);
       const list = await call(`${urls.api}/repos/${repo}/commits/${sha}/check-runs?per_page=100`, { headers });
       if (!list.ok) throw new DomainError('github_error', 'Could not read CI. The App needs the Checks: read permission.');
       const all = list.body.check_runs as { name: string; status: string; conclusion: string | null; check_suite?: { id: number } }[];
@@ -74,8 +108,21 @@ export function githubGateway(urls: GitHubUrls = GITHUB): GitHubGateway {
       const ignored = await nonCiSuites(headers, repo, sha);
       const runs = all.filter((r) => !ignored.has(r.check_suite?.id ?? 0));
       if (!runs.length) return { ok: false, detail: msg('that commit has no checks.') };
-      const bad = runs.filter((r) => r.status !== 'completed' || !['success', 'neutral', 'skipped'].includes(r.conclusion ?? ''));
+      const bad = runs.filter((r) => !passed(r));
       return { ok: !bad.length, detail: bad.map((r) => `${r.name} (${r.conclusion ?? r.status})`).join(', ') };
+    },
+    async workflows(appId, privateKey, repo) {
+      const headers = await repoToken(appId, privateKey, repo);
+      const found: { name: string; path: string }[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const list = await call(`${urls.api}/repos/${repo}/actions/workflows?per_page=100&page=${page}`, { headers });
+        if (!list.ok) throw new DomainError('github_error', 'Could not read the workflows. The App needs the Actions: read permission.');
+        const workflows = list.body.workflows as { name: string; path: string; state: string }[];
+        // GitHub also lists generated ones, such as Pages, which have no file in the repository.
+        found.push(...workflows.filter((w) => w.state === 'active' && w.path.startsWith('.github/workflows/')).map(({ name, path }) => ({ name, path })));
+        if (workflows.length < 100) break;
+      }
+      return found.sort((a, b) => a.name.localeCompare(b.name));
     },
     async cloneToken(appId, privateKey, repo) {
       return (await repoToken(appId, privateKey, repo)).authorization.slice('Bearer '.length);

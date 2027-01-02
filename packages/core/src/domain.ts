@@ -67,7 +67,10 @@ export interface App {
   repo: string;
   /** Compose file of the repository that defines the components; each deploy reads it again. */
   composeFile?: string;
+  /** Workflow files that make up its CI. Empty: everything a push or pull request runs. */
+  ciWorkflows: string[];
 }
+export interface Workflow { name: string; path: string }
 /** release: image published by each release. build: built by the panel. fixed: fixed tag (databases). */
 export type Source = 'release' | 'build' | 'fixed';
 export type UpdateOrder = 'start-first' | 'stop-first';
